@@ -364,7 +364,7 @@ tr.duplicado td { color: var(--texto-suave); }
 .leyenda span { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; }
 .leyenda i { width: 1rem; height: 1rem; border-radius: 3px; display: inline-block; }
 
-.rejilla-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(28rem, 1fr)); gap: 1.25rem; }
+.rejilla-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(28rem, 1fr)); gap: 1.25rem; margin-bottom: 1.25rem; }
 .rejilla-2 > .tarjeta { margin-bottom: 0; }
 
 /* --- Actualizaciones ---------------------------------------------------------------------- */
