@@ -1,5 +1,6 @@
 //! Endpoints JSON bajo `/api`.
 
+pub mod actualizacion;
 pub mod ajustes;
 pub mod catalogo;
 pub mod importar;
@@ -14,6 +15,9 @@ use serde_json::{Value, json};
 pub fn rutas() -> Router<Estado> {
     Router::new()
         .route("/salud", get(salud))
+        .route("/actualizacion", get(actualizacion::obtener))
+        .route("/actualizacion/comprobar", post(actualizacion::comprobar))
+        .route("/actualizacion/instalar", post(actualizacion::instalar))
         .route("/importar/previsualizar", post(importar::previsualizar))
         .route("/importar/confirmar", post(importar::confirmar))
         .route("/importaciones", get(importar::historial))

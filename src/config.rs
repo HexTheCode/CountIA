@@ -15,6 +15,8 @@ pub struct Config {
     pub https: bool,
     /// Abrir el navegador automáticamente al arrancar.
     pub abrir_navegador: bool,
+    /// Comprobar una vez al día si hay una versión nueva (solo se descarga un fichero pequeño).
+    pub buscar_actualizaciones: bool,
 }
 
 impl Default for Config {
@@ -23,6 +25,7 @@ impl Default for Config {
             puerto: PUERTO_POR_DEFECTO,
             https: false,
             abrir_navegador: true,
+            buscar_actualizaciones: true,
         }
     }
 }
@@ -35,6 +38,7 @@ const CABECERA: &str = "\
 # https           -> true para usar HTTPS con certificado autofirmado
 #                    (el navegador mostrará una advertencia de seguridad)
 # abrir_navegador -> abrir la web automáticamente al arrancar
+# buscar_actualizaciones -> comprobar cada día si hay una versión nueva de CountIA
 
 ";
 

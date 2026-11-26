@@ -10,6 +10,7 @@
 use anyhow::{Context, Result, anyhow};
 use std::future::Future;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::runtime::Runtime;
 use tokio::sync::watch;
@@ -26,7 +27,7 @@ pub fn ejecutar(
     rt: Runtime,
     url: String,
     carpeta_datos: PathBuf,
-    apagado: watch::Sender<bool>,
+    apagado: Arc<watch::Sender<bool>>,
     servidor: impl Future<Output = Result<()>> + Send + 'static,
 ) -> Result<()> {
     let hilo = std::thread::Builder::new()

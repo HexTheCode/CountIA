@@ -17,6 +17,7 @@ use std::future::Future;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, RwLock};
 use tokio::net::TcpListener;
+use tokio::sync::watch;
 
 /// Tamaño máximo de petición (los extractos bancarios ocupan muy poco).
 pub const LIMITE_CUERPO: usize = 25 * 1024 * 1024;
@@ -34,6 +35,10 @@ pub struct Estado {
     pub puerto: u16,
     /// Importaciones analizadas pendientes de confirmar, por token.
     pub pendientes: Arc<Mutex<HashMap<String, api::importar::Pendiente>>>,
+    /// Versión nueva disponible, última comprobación, errores…
+    pub actualizacion: Arc<Mutex<crate::actualizar::Situacion>>,
+    /// Enviar `true` cierra el servidor (y la aplicación). Se usa al actualizar.
+    pub apagado: Arc<watch::Sender<bool>>,
 }
 
 impl Estado {
@@ -45,7 +50,15 @@ impl Estado {
             config: Arc::new(RwLock::new(config)),
             puerto,
             pendientes: Arc::default(),
+            actualizacion: Arc::default(),
+            apagado: Arc::new(watch::channel(false).0),
         }
+    }
+
+    /// Usa el canal de apagado de la aplicación en lugar de uno propio.
+    pub fn con_apagado(mut self, apagado: Arc<watch::Sender<bool>>) -> Self {
+        self.apagado = apagado;
+        self
     }
 }
 

@@ -4,9 +4,11 @@ use crate::config::Config;
 use crate::db::Db;
 use crate::paths::Rutas;
 use crate::web::{self, Estado};
-use crate::{NOMBRE_APP, VERSION, copias, logging, plataforma};
+use crate::{NOMBRE_APP, VERSION, actualizar, copias, logging, plataforma};
 use anyhow::{Context, Result, bail};
 use std::fs::File;
+use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::watch;
 
 const AYUDA: &str = "\
@@ -25,7 +27,9 @@ Uso:
 /// Punto de entrada. `args` no incluye el nombre del programa.
 pub fn ejecutar(args: Vec<String>) -> Result<()> {
     match args.first().map(String::as_str) {
-        None => arrancar().context("CountIA no ha podido arrancar"),
+        None => arrancar(false).context("CountIA no ha podido arrancar"),
+        // Lo usa una actualización para arrancar la versión nueva (ver `actualizar::relanzar`).
+        Some("--tras-actualizar") => arrancar(true).context("CountIA no ha podido arrancar"),
         Some("--install") => instalar(),
         Some("--uninstall") => desinstalar(),
         Some("--version" | "-V") => {
@@ -36,8 +40,21 @@ pub fn ejecutar(args: Vec<String>) -> Result<()> {
             plataforma::mensaje(AYUDA, false);
             Ok(())
         }
+        // Para `scripts/publicar.sh`: comprueba con la clave incrustada que la firma es válida.
+        Some("--verificar-actualizacion") => verificar_actualizacion(&args[1..]),
         Some(otro) => bail!("Opción desconocida: {otro}\n\n{AYUDA}"),
     }
+}
+
+fn verificar_actualizacion(args: &[String]) -> Result<()> {
+    let [manifiesto, exe] = args else {
+        bail!("Uso: countia --verificar-actualizacion <ultima.json> <CountIA.exe>");
+    };
+    let m: actualizar::Manifiesto = serde_json::from_slice(&std::fs::read(manifiesto)?)
+        .with_context(|| format!("leyendo {manifiesto}"))?;
+    actualizar::verificar(&m, &std::fs::read(exe)?, actualizar::CLAVE_PUBLICA)?;
+    println!("Firma correcta: {exe} es la versión {}", m.version);
+    Ok(())
 }
 
 fn instalar() -> Result<()> {
@@ -70,7 +87,8 @@ fn desinstalar() -> Result<()> {
     Ok(())
 }
 
-fn arrancar() -> Result<()> {
+/// `tras_actualizar`: la versión anterior acaba de instalar esta y se está cerrando.
+fn arrancar(tras_actualizar: bool) -> Result<()> {
     let rutas = Rutas::detectar()?;
     rutas.crear_carpetas()?;
     let _guard_logs = logging::iniciar(&rutas.logs)?;
@@ -79,21 +97,37 @@ fn arrancar() -> Result<()> {
         rutas.datos.display()
     );
     // El error se registra aquí: al salir de esta función se cierra el fichero de logs.
-    let r = arrancar_con_logs(rutas);
+    let r = arrancar_con_logs(rutas, tras_actualizar);
     if let Err(e) = &r {
         tracing::error!("{e:#}");
     }
     r
 }
 
-fn arrancar_con_logs(rutas: Rutas) -> Result<()> {
+fn arrancar_con_logs(rutas: Rutas, tras_actualizar: bool) -> Result<()> {
     let config = Config::cargar(&rutas.config);
 
-    let Some(_bloqueo) = adquirir_instancia_unica(&rutas)? else {
-        tracing::info!("ya hay otra instancia en marcha; se abre el navegador");
-        abrir_navegador(&config.url());
+    let bloqueo = if tras_actualizar {
+        esperar_instancia_unica(&rutas, Duration::from_secs(60))?
+    } else {
+        adquirir_instancia_unica(&rutas)?
+    };
+    let Some(_bloqueo) = bloqueo else {
+        if tras_actualizar {
+            tracing::warn!("la versión anterior no se ha cerrado; esta no arranca");
+        } else {
+            tracing::info!("ya hay otra instancia en marcha; se abre el navegador");
+            abrir_navegador(&config.url());
+        }
         return Ok(());
     };
+    if tras_actualizar {
+        tracing::info!("arrancando la versión recién instalada");
+    }
+    // Restos de una actualización anterior (el `.exe` antiguo ya no está en marcha).
+    if let Ok(exe) = std::env::current_exe() {
+        actualizar::limpiar_restos(&exe);
+    }
 
     // Copia del día antes de abrir la BD (y antes de aplicar migraciones nuevas).
     if rutas.bd.exists() {
@@ -115,23 +149,26 @@ fn arrancar_con_logs(rutas: Rutas) -> Result<()> {
 
     // El puerto se abre aquí para que un puerto ocupado se avise antes de mostrar la bandeja.
     let listener = rt.block_on(web::escuchar(config.puerto))?;
-    let (tx_apagado, rx_apagado) = watch::channel(false);
+    let apagado = Arc::new(watch::channel(false).0);
+    // Tras una actualización, la página ya abierta se recarga sola: no se abre otra pestaña.
+    let abrir = config.abrir_navegador && !tras_actualizar;
 
     #[cfg(windows)]
     {
         let (url, carpeta) = (config.url(), rutas.datos.clone());
-        let servidor = servir(listener, db, rutas, config, rx_apagado);
-        crate::bandeja::ejecutar(rt, url, carpeta, tx_apagado, servidor)?;
+        let servidor = servir(listener, db, rutas, config, abrir, apagado.clone());
+        crate::bandeja::ejecutar(rt, url, carpeta, apagado, servidor)?;
     }
     #[cfg(not(windows))]
     rt.block_on(async move {
+        let ctrl_c = apagado.clone();
         tokio::spawn(async move {
             if tokio::signal::ctrl_c().await.is_ok() {
                 tracing::info!("Ctrl+C recibido, cerrando");
-                let _ = tx_apagado.send(true);
+                let _ = ctrl_c.send(true);
             }
         });
-        servir(listener, db, rutas, config, rx_apagado).await
+        servir(listener, db, rutas, config, abrir, apagado).await
     })?;
 
     tracing::info!("{NOMBRE_APP} cerrado");
@@ -143,20 +180,24 @@ async fn servir(
     db: Db,
     rutas: Rutas,
     config: Config,
-    mut apagado: watch::Receiver<bool>,
+    abrir: bool,
+    apagado: Arc<watch::Sender<bool>>,
 ) -> Result<()> {
     let url = config.url();
     tracing::info!("escuchando en {url}");
-    if config.abrir_navegador {
+    if abrir {
         abrir_navegador(&url);
     }
+    let mut rx_apagado = apagado.subscribe();
     let https = config.https;
     let estado = Estado::nuevo(
         db.clone(),
         rutas.clone(),
         config,
         listener.local_addr()?.port(),
-    );
+    )
+    .con_apagado(apagado);
+    tokio::spawn(web::api::actualizacion::tarea_diaria(estado.clone()));
 
     // Si la aplicación sigue abierta al cambiar de día, también se hace la copia diaria.
     tokio::spawn(async move {
@@ -172,12 +213,27 @@ async fn servir(
     });
 
     let señal = async move {
-        let _ = apagado.wait_for(|v| *v).await;
+        let _ = rx_apagado.wait_for(|v| *v).await;
     };
     if https {
         web::tls::servir_https(listener, estado, señal).await
     } else {
         web::servir_http(listener, estado, señal).await
+    }
+}
+
+/// Como [`adquirir_instancia_unica`], pero reintenta durante `espera` (la otra instancia se está
+/// cerrando).
+fn esperar_instancia_unica(rutas: &Rutas, espera: Duration) -> Result<Option<File>> {
+    let inicio = std::time::Instant::now();
+    loop {
+        if let Some(f) = adquirir_instancia_unica(rutas)? {
+            return Ok(Some(f));
+        }
+        if inicio.elapsed() >= espera {
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(250));
     }
 }
 

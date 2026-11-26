@@ -23,8 +23,9 @@ saber de informática: la interfaz está en español, con letra grande y mensaje
 - **Resumen** por categoría y por mes, con gráficos, y **exportación a Excel** (CSV).
 - **Copias de seguridad automáticas** cada día (se guardan las últimas 30) y exportación de una copia
   con un clic.
-- **En Windows**: icono junto al reloj, arranque automático al encender el ordenador e instalación sin
-  permisos de administrador.
+- **En Windows**: icono junto al reloj, arranque automático al encender el ordenador, instalación sin
+  permisos de administrador y **actualización con un clic** (las versiones van firmadas y CountIA
+  comprueba la firma antes de instalarlas).
 
 ### Lo que no es
 
@@ -38,7 +39,9 @@ el negocio. Para lo oficial, sigue con tu gestoría; CountIA te ayuda a llevarle
   (`%APPDATA%\CountIA` en Windows, `~/.local/share/CountIA` en Linux).
 - La web solo escucha en `127.0.0.1`: no se puede abrir desde otro ordenador de la red ni desde
   internet.
-- CountIA no envía tus datos a ningún sitio.
+- CountIA no envía tus datos a ningún sitio. Lo único que hace por internet es descargar, una vez
+  al día, un pequeño fichero de este repositorio para saber si hay una versión nueva. Se puede
+  desactivar en «Copias y ajustes».
 
 ## Instalación (Windows 10 y 11)
 
@@ -92,12 +95,26 @@ scripts/build-windows.sh                       # genera dist/CountIA-<versión>.
 cargo test --target x86_64-pc-windows-gnu      # ejecuta los tests en wine
 ```
 
+### Publicar una versión
+
+Las versiones se publican en GitHub Releases, firmadas con una clave ed25519 que solo tiene quien
+publica (`scripts/generar-clave.sh` la crea en `~/.config/countia/`; la pública va en
+`src/actualizar.rs`). Las copias instaladas buscan `ultima.json` en la última Release y solo
+instalan un `.exe` cuya firma sea válida.
+
+1. Sube la versión en `Cargo.toml` y añade su apartado en [`CHANGELOG.md`](CHANGELOG.md) (es lo que
+   verá el usuario como novedades).
+2. Haz commit.
+3. `scripts/publicar.sh --prueba` genera y verifica todo en `dist/` sin publicar;
+   `scripts/publicar.sh` crea la etiqueta, la sube y crea la Release.
+
 ### Variables de entorno
 
 | Variable | Para qué |
 |---|---|
 | `COUNTIA_DATA_DIR` | Usar otra carpeta de datos (desarrollo y pruebas). |
 | `COUNTIA_LOG` | Nivel de detalle del registro (`info` por defecto; p. ej. `debug`). |
+| `COUNTIA_URL_ACTUALIZACIONES` | Otra dirección para las Releases (pruebas con un servidor local; la firma se comprueba igual). |
 
 La arquitectura y las convenciones del código están descritas en [`CLAUDE.md`](CLAUDE.md).
 

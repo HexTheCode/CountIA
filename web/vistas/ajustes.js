@@ -13,11 +13,13 @@
   async function render(cont) {
     const zonaCopias = h('div');
     const zonaAjustes = h('div');
+    const zonaActualizacion = h('div');
     const zonaPerfiles = h('div', { class: 'tabla-contenedor' });
 
     cont.append(
       h('h1', {}, 'Copias y ajustes'),
       h('div', { class: 'tarjeta' }, h('h2', {}, 'Copias de seguridad'), zonaCopias),
+      h('div', { class: 'tarjeta' }, h('h2', {}, 'Actualizaciones'), zonaActualizacion),
       h('div', { class: 'tarjeta' }, h('h2', {}, 'Ajustes'), zonaAjustes),
       h('details', { class: 'tarjeta' },
         h('summary', {}, h('strong', {}, 'Perfiles de banco (avanzado)')),
@@ -32,7 +34,60 @@
         }, null, 2)),
         zonaPerfiles));
 
-    await Promise.all([pintarCopias(zonaCopias), pintarAjustes(zonaAjustes), pintarPerfiles(zonaPerfiles)]);
+    await Promise.all([pintarCopias(zonaCopias), pintarActualizacion(zonaActualizacion),
+      pintarAjustes(zonaAjustes), pintarPerfiles(zonaPerfiles)]);
+  }
+
+  async function pintarActualizacion(zona, estado) {
+    const a = estado || await intentar(() => api('GET', '/api/actualizacion'));
+    if (!a) return;
+    CountIA.pintarBandaActualizacion(a);
+
+    const automatico = h('input', {
+      type: 'checkbox', id: 'aj-actualizar', checked: a.buscar_automaticamente,
+      onchange: async () => {
+        if (await intentar(() => api('PUT', '/api/ajustes', { buscar_actualizaciones: automatico.checked }))) {
+          aviso('Ajuste guardado');
+        }
+      },
+    });
+    const buscar = h('button', {
+      type: 'button',
+      onclick: async () => {
+        buscar.disabled = true;
+        buscar.textContent = 'Buscando…';
+        const r = await intentar(() => api('POST', '/api/actualizacion/comprobar'));
+        if (r) pintarActualizacion(zona, r);
+        else { buscar.disabled = false; buscar.textContent = 'Buscar ahora'; }
+      },
+    }, 'Buscar ahora');
+
+    let estadoTexto;
+    if (a.disponible) {
+      estadoTexto = h('div', {},
+        h('p', {}, h('strong', {}, `Hay una versión nueva: ${a.disponible.version}`), ` (tienes la ${a.version_actual}).`),
+        a.disponible.notas ? h('div', { class: 'notas-version' }, a.disponible.notas) : null,
+        a.puede_instalar
+          ? h('p', {}, h('button', {
+            type: 'button', class: 'principal',
+            onclick: () => CountIA.instalarActualizacion(a.disponible.version),
+          }, 'Actualizar ahora'))
+          : h('p', { class: 'ayuda' }, 'La actualización automática solo funciona en Windows.'));
+    } else if (a.comprobado && !a.error) {
+      estadoTexto = h('p', {}, `Tienes la última versión (${a.version_actual}). Comprobado el ${a.comprobado}.`);
+    } else {
+      estadoTexto = h('p', {}, `Versión instalada: ${a.version_actual}.`);
+    }
+
+    vaciar(zona).append(...[
+      estadoTexto,
+      a.error ? h('p', { class: 'aviso-error' }, a.error) : null,
+      h('div', { class: 'fila-form' }, buscar),
+      h('p', {}, h('label', { for: 'aj-actualizar' }, automatico, ' Buscar actualizaciones automáticamente (una vez al día)')),
+      h('p', { class: 'ayuda' },
+        'Para comprobarlo, CountIA descarga de internet un pequeño fichero con el número de la última versión. ',
+        'No envía ninguno de tus datos. Las actualizaciones van firmadas y CountIA comprueba la firma antes de instalarlas.'),
+    ].filter(Boolean));
   }
 
   async function pintarCopias(zona) {

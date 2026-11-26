@@ -365,6 +365,36 @@ tr.duplicado td { color: var(--texto-suave); }
 .rejilla-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(28rem, 1fr)); gap: 1.25rem; }
 .rejilla-2 > .tarjeta { margin-bottom: 0; }
 
+/* --- Actualizaciones ---------------------------------------------------------------------- */
+
+#banda-actualizacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1.25rem;
+  /* Alineada con el contenido de <main> (máx. 1400px con 1.25rem de relleno). */
+  margin: 1.25rem max(1.25rem, calc((100% - 1400px) / 2 + 1.25rem)) 0;
+  padding: .8rem 1.25rem;
+  background: var(--primario-claro);
+  border: 1px solid var(--primario);
+  border-radius: var(--radio);
+}
+#banda-actualizacion[hidden] { display: none; }
+#banda-actualizacion a { color: var(--primario-oscuro); font-weight: 600; }
+
+#espera {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(17, 24, 39, .55);
+}
+#espera .tarjeta { max-width: 32rem; font-size: 1.1rem; }
+
+.notas-version { white-space: pre-wrap; background: var(--fondo); border-radius: 8px; padding: .6rem .8rem; }
+
 /* --- Avisos flotantes --------------------------------------------------------------------- */
 
 #avisos {
@@ -392,5 +422,6 @@ tr.duplicado td { color: var(--texto-suave); }
 @media (max-width: 700px) {
   html { font-size: 16px; }
   main { padding: .75rem; }
+  #banda-actualizacion { margin: .75rem .75rem 0; }
   .rejilla-2 { grid-template-columns: 1fr; }
 }

@@ -2,7 +2,9 @@ CountIA - Contabilidad local sencilla
 =====================================
 
 CountIA guarda los movimientos del banco y los ordena por categorías. Funciona
-en este ordenador, sin internet: tus datos no salen de aquí.
+en este ordenador: tus datos no salen de aquí. Solo usa internet para mirar,
+una vez al día, si hay una versión nueva (se puede desactivar en "Copias y
+ajustes").
 
 
 CÓMO EMPEZAR
@@ -54,11 +56,19 @@ Recomendación: de vez en cuando, entra en "Copias y ajustes", pulsa
 ACTUALIZAR A UNA VERSIÓN NUEVA
 ------------------------------
 
+Cuando hay una versión nueva, CountIA lo avisa con una banda azul arriba de la
+página. Pulsa "Actualizar ahora": CountIA guarda una copia de seguridad de tus
+datos, se actualiza y se vuelve a abrir solo en unos segundos.
+
+También puedes mirarlo cuando quieras en "Copias y ajustes", apartado
+"Actualizaciones", con el botón "Buscar ahora".
+
+Si prefieres hacerlo a mano:
 1. Clic derecho en el icono junto al reloj y "Salir".
 2. Doble clic en el CountIA.exe nuevo.
 3. En "Copias y ajustes", pulsa "Instalar esta versión".
 
-Tus datos se conservan.
+Tus datos se conservan siempre.
 
 
 DESINSTALAR

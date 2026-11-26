@@ -52,6 +52,7 @@ pub struct CambioAjustes {
     puerto: Option<u16>,
     https: Option<bool>,
     abrir_navegador: Option<bool>,
+    buscar_actualizaciones: Option<bool>,
     autoarranque: Option<bool>,
 }
 
@@ -73,6 +74,9 @@ pub async fn guardar(
     }
     if let Some(a) = c.abrir_navegador {
         nueva.abrir_navegador = a;
+    }
+    if let Some(b) = c.buscar_actualizaciones {
+        nueva.buscar_actualizaciones = b;
     }
     nueva.guardar(&st.rutas.config)?;
     *st.config.write().unwrap_or_else(|e| e.into_inner()) = nueva;

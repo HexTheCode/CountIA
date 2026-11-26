@@ -213,15 +213,74 @@ const CountIA = (() => {
     cont.focus({ preventScroll: true });
   }
 
+  // --- Actualizaciones -------------------------------------------------------------------
+
+  /** Muestra (u oculta) la banda «Hay una versión nueva» según el estado de /api/actualizacion. */
+  function pintarBandaActualizacion(estado) {
+    const banda = document.getElementById('banda-actualizacion');
+    const d = estado && estado.disponible;
+    banda.hidden = !(d && estado.puede_instalar);
+    if (banda.hidden) return;
+    vaciar(banda).append(
+      h('span', {}, h('strong', {}, `Hay una versión nueva de CountIA: ${d.version}.`),
+        ' Se instala en unos segundos y tus datos se conservan.'),
+      h('button', { type: 'button', class: 'principal', onclick: () => instalarActualizacion(d.version) },
+        'Actualizar ahora'),
+      h('a', { href: '#ajustes' }, 'Ver novedades'));
+  }
+
+  async function comprobarActualizacion() {
+    try { pintarBandaActualizacion(await api('GET', '/api/actualizacion')); } catch (e) { /* sin aviso */ }
+  }
+
+  /** Pantalla de espera a toda la ventana, mientras CountIA se actualiza y se reinicia. */
+  function espera(titulo, texto) {
+    let capa = document.getElementById('espera');
+    if (!capa) {
+      capa = h('div', { id: 'espera', role: 'alertdialog', 'aria-live': 'assertive' });
+      document.body.append(capa);
+    }
+    vaciar(capa).append(h('div', { class: 'tarjeta' }, h('h2', {}, titulo), h('p', {}, texto)));
+    return capa;
+  }
+
+  async function instalarActualizacion(version) {
+    const pregunta = `¿Instalar la versión ${version} de CountIA?\n\n` +
+      'Antes se guarda una copia de seguridad de tus datos. CountIA se cerrará y se volverá a ' +
+      'abrir solo en unos segundos.';
+    if (!confirm(pregunta)) return;
+    const capa = espera(`Instalando la versión ${version}…`,
+      'Descargando la actualización. No cierres esta página: se recargará sola.');
+    try {
+      await api('POST', '/api/actualizacion/instalar');
+    } catch (e) {
+      capa.remove();
+      aviso(e.message, 'error');
+      return;
+    }
+    espera(`Instalando la versión ${version}…`, 'CountIA se está reiniciando. Esta página se recargará sola.');
+    const limite = Date.now() + 2 * 60 * 1000;
+    while (Date.now() < limite) {
+      await new Promise(r => setTimeout(r, 1500));
+      try {
+        const s = await (await fetch('/api/salud', { cache: 'no-store' })).json();
+        if (s.version === version) { location.reload(); return; }
+      } catch (e) { /* todavía reiniciando */ }
+    }
+    espera('CountIA está tardando en volver',
+      'Ábrelo desde el acceso directo del escritorio. Si no arranca, la versión anterior sigue en la carpeta del programa.');
+  }
+
   function iniciar() {
     window.addEventListener('hashchange', navegar);
     navegar();
+    comprobarActualizacion();
   }
 
   return {
     h, vaciar, api, aviso, intentar, euros, claseImporte, fecha, mes, iso, rango,
     selectorPeriodo, categorias, invalidarCategorias, selectCategorias, query,
-    registrarVista, iniciar, navegar,
+    registrarVista, iniciar, navegar, pintarBandaActualizacion, instalarActualizacion,
   };
 })();
 

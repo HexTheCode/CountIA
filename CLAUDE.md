@@ -22,6 +22,8 @@ cargo build --target x86_64-pc-windows-gnu
 cargo clippy --all-targets --target x86_64-pc-windows-gnu -- -D warnings
 WINEPREFIX=/tmp/countia-wine cargo test --target x86_64-pc-windows-gnu   # tests en wine
 scripts/build-windows.sh                      # release → dist/CountIA-<versión>.zip (CountIA.exe + LEEME.txt)
+scripts/publicar.sh --prueba                  # build + firma + verificación en dist/, sin publicar
+scripts/publicar.sh                           # además etiqueta vX.Y.Z y crea la Release en GitHub
 ```
 
 Requisitos para Windows (Arch): `rustup` (sustituye al paquete `rust`) con `rustup target add
@@ -31,6 +33,9 @@ escritorio del prefijo enlaza con el `~/Desktop` real, y la instalación deja ah
 Variables de entorno:
 - `COUNTIA_DATA_DIR`: carpeta de datos alternativa (por defecto `%APPDATA%\CountIA` o `~/.local/share/CountIA`).
 - `COUNTIA_LOG`: filtro de `tracing` (por defecto `info`; p. ej. `COUNTIA_LOG=debug`).
+- `COUNTIA_URL_ACTUALIZACIONES`: base de las Releases (por defecto la de GitHub). Para probar una
+  actualización completa en wine con `python3 -m http.server` sirviendo `latest/download/ultima.json`
+  y `download/vX.Y.Z/CountIA.exe`; la firma se comprueba igual.
 
 En modo debug, `rust-embed` lee `web/` del disco: los cambios del frontend se ven al recargar sin recompilar.
 En release, el frontend va embebido en el binario.
@@ -51,9 +56,10 @@ Biblioteca (`src/lib.rs`) más un binario fino (`src/main.rs`), para que `tests/
 | `movimientos.rs` | `Filtro` (fechas, categoría, texto/importe, ingreso/gasto) → SQL; listado paginado con totales. |
 | `resumen.rs` | Totales por categoría, por mes y tabla cruzada; exportación CSV para Excel. |
 | `copias.rs` | Copia diaria `VACUUM INTO` (`copias/countia-AAAA-MM-DD.db`, se conservan 30) y exportación. |
+| `actualizar.rs` | Actualización automática desde GitHub Releases: `ultima.json` (versión, sha256, firma, notas), firma ed25519 sobre `mensaje_firmado(versión, sha256)` verificada con `ring` y la clave `CLAVE_PUBLICA`; la URL del `.exe` se construye a partir de la versión. `sustituir_exe` renombra el `.exe` en marcha a `.viejo` y pone el nuevo; `relanzar` arranca el nuevo con `--tras-actualizar` (espera al bloqueo, no abre otra pestaña y borra `.viejo`). Una firma no válida deja esa versión como rechazada. HTTP con `ureq` (rustls + ring). |
 | `plataforma/` | Funciones del sistema operativo. `mod.rs` es la parte portable (rutas, comparación de rutas) y `windows.rs` instala (copia el `.exe` a `%LOCALAPPDATA%\Programs\CountIA`, accesos directos en el menú Inicio y el escritorio con `mslnk`), activa el arranque automático (`HKCU\…\Run`, con `winreg`) y muestra avisos con `MessageBox`. Fuera de Windows no hay instalación y los avisos van a la consola. |
 | `bandeja.rs` | Solo Windows. Icono de la bandeja (`tray-icon`) en el hilo principal con su bucle de mensajes; el servidor corre en otro hilo. Menú: abrir, carpeta de datos, salir (apagado ordenado). |
-| `web/` | Router axum. `seguridad.rs` valida `Host`/`:authority` (anti DNS rebinding) y exige la cabecera `X-CountIA` en peticiones que no sean GET (anti CSRF). `tls.rs` sirve HTTPS con un certificado autofirmado (rcgen + rustls/ring). `api/` contiene los endpoints JSON. `estaticos.rs` sirve `web/` y el favicon. |
+| `web/` | Router axum. `api/actualizacion.rs`: estado, comprobación (diaria en segundo plano y manual) e instalación; el apagado tras instalar usa `Estado::apagado`. `seguridad.rs` valida `Host`/`:authority` (anti DNS rebinding) y exige la cabecera `X-CountIA` en peticiones que no sean GET (anti CSRF). `tls.rs` sirve HTTPS con un certificado autofirmado (rcgen + rustls/ring). `api/` contiene los endpoints JSON. `estaticos.rs` sirve `web/` y el favicon. |
 
 `build.rs` incrusta en el `.exe` de Windows el icono (`assets/countia.ico`, id 1, que también usa la bandeja),
 la información de versión y el manifiesto (Windows 10, DPI, controles comunes v6). Mira el SO de destino
@@ -84,5 +90,9 @@ que los distinga) se conservan.
   `web::error::validacion(...)` (código 400).
 - El servidor escucha solo en `127.0.0.1`, nunca en `0.0.0.0`.
 - TLS con `ring` (no `aws-lc-rs`), para compilar para Windows desde Linux sin cmake ni nasm.
+- Publicar versiones: subir `version` en `Cargo.toml`, apartado en `CHANGELOG.md` (texto para el usuario
+  final) y `scripts/publicar.sh`. La clave privada (`~/.config/countia/clave-actualizaciones.pem`) no
+  entra nunca en el repositorio; si cambia, hay que cambiar `CLAVE_PUBLICA` y las copias ya instaladas
+  dejarán de aceptar actualizaciones.
 - Los fixtures de `tests/fixtures/` son **ficticios** y conservan su codificación y finales de línea
   (`.gitattributes` con `-text`).
