@@ -3,6 +3,11 @@
 Cada apartado es lo que CountIA muestra como «novedades» al avisar de una versión nueva, así que
 está escrito para quien usa el programa.
 
+## 0.2.1
+
+- En «Movimientos», los botones para cambiar de página aparecen también encima de la lista, y no
+  solo al final.
+
 ## 0.2.0
 
 - Ahora se pueden importar extractos en Excel (.xls y .xlsx) y OpenDocument (.ods).
