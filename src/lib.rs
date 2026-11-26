@@ -12,6 +12,7 @@ pub mod logging;
 pub mod movimientos;
 pub mod paths;
 pub mod reglas;
+pub mod resumen;
 pub mod texto;
 pub mod web;
 

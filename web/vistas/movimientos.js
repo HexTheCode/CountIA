@@ -16,6 +16,14 @@
   }
 
   async function render(cont) {
+    // Filtros que llegan desde otra vista: #movimientos?categoria=3&desde=…
+    const params = new URLSearchParams(location.hash.split('?')[1] || '');
+    if ([...params.keys()].length) {
+      for (const k of ['desde', 'hasta', 'categoria', 'tipo', 'q']) estado[k] = params.get(k) || '';
+      estado.atajo = null;
+      estado.pagina = 1;
+      history.replaceState(null, '', '#movimientos');
+    }
     const cats = await CountIA.categorias(true);
 
     const tabla = h('div', { class: 'tabla-contenedor' });

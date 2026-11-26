@@ -267,3 +267,55 @@ async fn reclasificar_y_reglas() {
         .await;
     assert_eq!(st, StatusCode::NO_CONTENT);
 }
+
+#[tokio::test]
+async fn resumen_y_exportacion() {
+    let c = Cliente::nuevo();
+    importar(&c, "generico_utf8.csv").await;
+    importar(&c, "con_errores.csv").await;
+
+    let (st, r) = c
+        .get_json("/api/resumen?desde=2026-11-01&hasta=2026-11-30")
+        .await;
+    assert_eq!(st, StatusCode::OK, "{r}");
+    assert_eq!(r["totales"]["n"], 15);
+    assert_eq!(r["totales"]["ingresos_cent"], 158050 + 1700);
+    let cats = r["por_categoria"].as_array().unwrap();
+    let dgt = cats.iter().find(|c| c["nombre"] == "Tasas DGT").unwrap();
+    assert_eq!(dgt["gastos_cent"], -2887 - 9405);
+    assert_eq!(dgt["n"], 2);
+    let sin = cats.iter().find(|c| c["categoria_id"].is_null()).unwrap();
+    assert_eq!(sin["nombre"], "Sin clasificar");
+    assert_eq!(sin["n"], 4);
+    assert_eq!(r["por_mes"].as_array().unwrap().len(), 1);
+    assert_eq!(r["por_mes"][0]["mes"], "2026-11");
+    let suma: i64 = r["matriz"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["neto_cent"].as_i64().unwrap())
+        .sum();
+    assert_eq!(suma, r["totales"]["neto_cent"].as_i64().unwrap());
+
+    let (st, cuerpo) = c
+        .raw(
+            Method::GET,
+            "/api/movimientos/exportar.csv?categoria=1",
+            comun::HOST,
+            false,
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(cuerpo.starts_with(&[0xEF, 0xBB, 0xBF]));
+    let texto = String::from_utf8(cuerpo[3..].to_vec()).unwrap();
+    let lineas: Vec<&str> = texto.lines().collect();
+    assert_eq!(
+        lineas[0],
+        "Fecha;Concepto;Categoría;Importe;Saldo;Clasificación;Nota"
+    );
+    assert_eq!(
+        lineas[1],
+        "03/11/2026;TASA DGT MODELO 791 EXAMEN PRÁCTICO;Tasas DGT;-28,87;4971,13;Automática;"
+    );
+    assert_eq!(lineas.len(), 3);
+}

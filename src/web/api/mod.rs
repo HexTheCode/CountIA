@@ -3,6 +3,7 @@
 pub mod catalogo;
 pub mod importar;
 pub mod movimientos;
+pub mod resumen;
 
 use super::Estado;
 use axum::routing::{get, patch, post, put};
@@ -17,7 +18,9 @@ pub fn rutas() -> Router<Estado> {
         .route("/importaciones", get(importar::historial))
         .route("/importaciones/{id}/errores", get(importar::errores))
         .route("/movimientos", get(movimientos::listar))
+        .route("/movimientos/exportar.csv", get(resumen::exportar_csv))
         .route("/movimientos/{id}", patch(movimientos::modificar))
+        .route("/resumen", get(resumen::resumen))
         .route(
             "/categorias",
             get(catalogo::listar_categorias).post(catalogo::crear_categoria),

@@ -209,6 +209,8 @@ th {
   white-space: nowrap;
 }
 
+tfoot th { text-transform: none; font-size: 1rem; color: var(--texto); letter-spacing: 0; }
+
 th.ordenable { cursor: pointer; user-select: none; }
 th.ordenable:hover { color: var(--primario); }
 
@@ -311,6 +313,7 @@ tr.duplicado td { color: var(--texto-suave); }
 
 .grafico svg { width: 100%; height: auto; display: block; }
 .grafico text { fill: var(--texto-suave); font-size: 13px; }
+.grafico svg.horizontal text { fill: var(--texto); font-size: 15px; }
 .grafico .eje { stroke: var(--borde); }
 .leyenda { display: flex; gap: 1.25rem; flex-wrap: wrap; margin: .3rem 0 .6rem; }
 .leyenda span { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; }
