@@ -16,10 +16,12 @@ use axum::response::{IntoResponse, Response};
 pub const CABECERA_CSRF: &str = "x-countia";
 
 pub async fn filtro(State(estado): State<Estado>, req: Request, next: Next) -> Response {
+    // En HTTP/2 (HTTPS) no hay cabecera Host: el destino viaja en `:authority` (la URI).
     let host_ok = req
         .headers()
         .get(header::HOST)
         .and_then(|h| h.to_str().ok())
+        .or_else(|| req.uri().authority().map(|a| a.as_str()))
         .is_some_and(|h| host_permitido(h, estado.puerto));
     if !host_ok {
         return (StatusCode::FORBIDDEN, "Host no permitido").into_response();

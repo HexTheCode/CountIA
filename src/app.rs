@@ -4,7 +4,7 @@ use crate::config::Config;
 use crate::db::Db;
 use crate::paths::Rutas;
 use crate::web::{self, Estado};
-use crate::{NOMBRE_APP, VERSION, logging};
+use crate::{NOMBRE_APP, VERSION, copias, logging};
 use anyhow::{Context, Result, bail};
 use std::fs::File;
 use tokio::sync::watch;
@@ -58,6 +58,17 @@ fn arrancar() -> Result<()> {
         return Ok(());
     };
 
+    // Copia del día antes de abrir la BD (y antes de aplicar migraciones nuevas).
+    if rutas.bd.exists() {
+        match rusqlite::Connection::open(&rutas.bd)
+            .map_err(anyhow::Error::from)
+            .and_then(|c| copias::copia_diaria(&c, &rutas.copias))
+        {
+            Ok(_) => {}
+            Err(e) => tracing::error!("no se pudo hacer la copia de seguridad diaria: {e:#}"),
+        }
+    }
+
     let db = Db::abrir(&rutas.bd)?;
 
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -91,11 +102,35 @@ async fn servir(
     if config.abrir_navegador {
         abrir_navegador(&url);
     }
-    let estado = Estado::nuevo(db, rutas, config, listener.local_addr()?.port());
+    let https = config.https;
+    let estado = Estado::nuevo(
+        db.clone(),
+        rutas.clone(),
+        config,
+        listener.local_addr()?.port(),
+    );
+
+    // Si la aplicación sigue abierta al cambiar de día, también se hace la copia diaria.
+    tokio::spawn(async move {
+        let mut cada_hora = tokio::time::interval(std::time::Duration::from_secs(3600));
+        cada_hora.tick().await;
+        loop {
+            cada_hora.tick().await;
+            let dir = rutas.copias.clone();
+            if let Err(e) = db.con(move |c| copias::copia_diaria(c, &dir)).await {
+                tracing::error!("copia de seguridad diaria: {e:#}");
+            }
+        }
+    });
+
     let señal = async move {
         let _ = apagado.wait_for(|v| *v).await;
     };
-    web::servir_http(listener, estado, señal).await
+    if https {
+        web::tls::servir_https(listener, estado, señal).await
+    } else {
+        web::servir_http(listener, estado, señal).await
+    }
 }
 
 /// Bloqueo exclusivo sobre `countia.lock`. Devuelve `None` si otra instancia ya lo tiene.

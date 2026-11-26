@@ -1,5 +1,6 @@
 //! Endpoints JSON bajo `/api`.
 
+pub mod ajustes;
 pub mod catalogo;
 pub mod importar;
 pub mod movimientos;
@@ -39,6 +40,17 @@ pub fn rutas() -> Router<Estado> {
         )
         .route("/reglas/reaplicar", post(catalogo::reaplicar))
         .route("/reglas/probar", post(catalogo::probar))
+        .route("/ajustes", get(ajustes::obtener).put(ajustes::guardar))
+        .route("/copias", get(ajustes::listar_copias))
+        .route("/copias/exportar", get(ajustes::exportar_copia))
+        .route(
+            "/perfiles",
+            get(ajustes::listar_perfiles).post(ajustes::crear_perfil),
+        )
+        .route(
+            "/perfiles/{id}",
+            put(ajustes::actualizar_perfil).delete(ajustes::borrar_perfil),
+        )
 }
 
 async fn salud() -> Json<Value> {

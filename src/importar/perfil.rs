@@ -66,7 +66,7 @@ impl From<DecimalCfg> for Decimal {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ConfigPerfil {
     /// Separador de campos CSV. `None` = detectar (`;`, tabulador, `,`, `|`).
     pub separador: Option<char>,
@@ -82,7 +82,7 @@ pub struct ConfigPerfil {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Columnas {
     pub fecha: Option<usize>,
     pub concepto: Option<usize>,
@@ -96,7 +96,7 @@ pub struct Columnas {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ConfigXml {
     /// Nombre del elemento que representa un movimiento. `None` = detectar.
     pub registro: Option<String>,

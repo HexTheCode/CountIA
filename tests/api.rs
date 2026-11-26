@@ -319,3 +319,86 @@ async fn resumen_y_exportacion() {
     );
     assert_eq!(lineas.len(), 3);
 }
+
+#[tokio::test]
+async fn ajustes_copias_y_perfiles() {
+    let c = Cliente::nuevo();
+    let (_, a) = c.get_json("/api/ajustes").await;
+    assert_eq!(a["puerto"], 8787);
+    assert_eq!(a["reinicio_pendiente"], false);
+
+    let (st, a) = c
+        .json(
+            Method::PUT,
+            "/api/ajustes",
+            serde_json::json!({ "puerto": 9000, "abrir_navegador": false }),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{a}");
+    assert_eq!(a["reinicio_pendiente"], true);
+    let guardado = std::fs::read_to_string(&c.estado.rutas.config).unwrap();
+    assert!(guardado.contains("puerto = 9000"));
+    let (st, _) = c
+        .json(
+            Method::PUT,
+            "/api/ajustes",
+            serde_json::json!({ "puerto": 80 }),
+        )
+        .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+
+    let (st, cuerpo) = c
+        .raw(Method::GET, "/api/copias/exportar", comun::HOST, false)
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(cuerpo.starts_with(b"SQLite format 3\0"));
+
+    // Perfil con columnas fijas para un banco inventado sin cabecera.
+    let (st, p) = c
+        .json(
+            Method::POST,
+            "/api/perfiles",
+            serde_json::json!({ "nombre": "Banco Inventado", "formato": "csv", "config": {
+                "separador": "|", "decimal": "coma",
+                "columnas": { "fecha": 1, "concepto": 2, "importe": 3 } } }),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{p}");
+    let (_, prev) = c
+        .subir(
+            "/api/importar/previsualizar",
+            "raro.txt",
+            "03/11/2026|BIZUM DE ANA|12,50\n04/11/2026|TASA DGT|-28,87\n".as_bytes(),
+        )
+        .await;
+    assert_eq!(prev["perfil"], "Banco Inventado", "{prev}");
+    assert_eq!(prev["movimientos"], 2);
+
+    let (st, r) = c
+        .json(
+            Method::POST,
+            "/api/perfiles",
+            serde_json::json!({ "nombre": "Malo", "formato": "csv", "config": { "separdor": ";" } }),
+        )
+        .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    assert!(r["error"].as_str().unwrap().contains("separdor"));
+
+    let (_, lista) = c.get_json("/api/perfiles").await;
+    assert_eq!(lista.as_array().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn http2_sin_cabecera_host_usa_authority() {
+    let c = Cliente::nuevo();
+    let req = |uri: &str| {
+        axum::http::Request::builder()
+            .uri(uri)
+            .body(axum::body::Body::empty())
+            .unwrap()
+    };
+    let (st, _) = c.enviar(req("https://127.0.0.1:8787/api/salud")).await;
+    assert_eq!(st, StatusCode::OK);
+    let (st, _) = c.enviar(req("https://evil.com:8787/api/salud")).await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+}

@@ -4,6 +4,7 @@ pub mod api;
 pub mod error;
 pub mod estaticos;
 pub mod seguridad;
+pub mod tls;
 
 use crate::config::Config;
 use crate::db::Db;
@@ -25,7 +26,10 @@ pub const LIMITE_CUERPO: usize = 25 * 1024 * 1024;
 pub struct Estado {
     pub db: Db,
     pub rutas: Arc<Rutas>,
+    /// Configuración guardada (puede cambiar desde la interfaz; se aplica al reiniciar).
     pub config: Arc<RwLock<Config>>,
+    /// Configuración con la que se arrancó (la que está en uso).
+    pub arranque: Arc<Config>,
     /// Puerto en el que realmente se escucha (para validar la cabecera `Host`).
     pub puerto: u16,
     /// Importaciones analizadas pendientes de confirmar, por token.
@@ -37,6 +41,7 @@ impl Estado {
         Self {
             db,
             rutas: Arc::new(rutas),
+            arranque: Arc::new(config.clone()),
             config: Arc::new(RwLock::new(config)),
             puerto,
             pendientes: Arc::default(),
