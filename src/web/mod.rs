@@ -1,0 +1,78 @@
+//! Servidor web local (solo `127.0.0.1`).
+
+pub mod api;
+pub mod error;
+pub mod estaticos;
+pub mod seguridad;
+
+use crate::config::Config;
+use crate::db::Db;
+use crate::paths::Rutas;
+use anyhow::{Context, Result, bail};
+use axum::Router;
+use axum::extract::DefaultBodyLimit;
+use std::future::Future;
+use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::{Arc, RwLock};
+use tokio::net::TcpListener;
+
+/// Tamaño máximo de petición (los extractos bancarios ocupan muy poco).
+pub const LIMITE_CUERPO: usize = 25 * 1024 * 1024;
+
+/// Estado compartido por todos los handlers.
+#[derive(Clone)]
+pub struct Estado {
+    pub db: Db,
+    pub rutas: Arc<Rutas>,
+    pub config: Arc<RwLock<Config>>,
+    /// Puerto en el que realmente se escucha (para validar la cabecera `Host`).
+    pub puerto: u16,
+}
+
+impl Estado {
+    pub fn nuevo(db: Db, rutas: Rutas, config: Config, puerto: u16) -> Self {
+        Self {
+            db,
+            rutas: Arc::new(rutas),
+            config: Arc::new(RwLock::new(config)),
+            puerto,
+        }
+    }
+}
+
+pub fn router(estado: Estado) -> Router {
+    Router::new()
+        .nest("/api", api::rutas())
+        .fallback(estaticos::servir)
+        .layer(axum::middleware::from_fn_with_state(
+            estado.clone(),
+            seguridad::filtro,
+        ))
+        .layer(DefaultBodyLimit::max(LIMITE_CUERPO))
+        .with_state(estado)
+}
+
+/// Abre el puerto en `127.0.0.1` (nunca en `0.0.0.0`).
+pub async fn escuchar(puerto: u16) -> Result<TcpListener> {
+    let dir = SocketAddr::from((Ipv4Addr::LOCALHOST, puerto));
+    match TcpListener::bind(dir).await {
+        Ok(l) => Ok(l),
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => bail!(
+            "El puerto {puerto} está ocupado por otro programa. \
+             Cambia el puerto en config.toml y vuelve a abrir CountIA."
+        ),
+        Err(e) => Err(e).with_context(|| format!("no se pudo abrir el puerto {puerto}")),
+    }
+}
+
+/// Sirve por HTTP hasta que se complete `apagado`.
+pub async fn servir_http(
+    listener: TcpListener,
+    estado: Estado,
+    apagado: impl Future<Output = ()> + Send + 'static,
+) -> Result<()> {
+    axum::serve(listener, router(estado))
+        .with_graceful_shutdown(apagado)
+        .await
+        .context("error en el servidor web")
+}

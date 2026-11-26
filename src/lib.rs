@@ -1,0 +1,16 @@
+//! CountIA: contabilidad local para una autoescuela.
+//!
+//! El binario (`src/main.rs`) es una capa fina sobre [`app::ejecutar`]. Toda la lógica vive en
+//! esta biblioteca para que los tests de integración puedan usarla directamente.
+
+pub mod app;
+pub mod config;
+pub mod db;
+pub mod logging;
+pub mod paths;
+pub mod web;
+
+/// Nombre visible de la aplicación (título web, bandeja, registro, LÉEME…).
+pub const NOMBRE_APP: &str = "CountIA";
+/// Versión del crate.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
