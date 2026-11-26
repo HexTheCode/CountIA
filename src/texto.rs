@@ -37,6 +37,25 @@ fn sin_tilde(c: char) -> char {
     }
 }
 
+/// Quita tildes y diéresis conservando mayúsculas/minúsculas y el resto de caracteres
+/// (se usa con las expresiones regulares, donde cambiar `\d` por `\D` las rompería).
+pub fn quitar_tildes(s: &str) -> String {
+    s.chars()
+        .map(|c| {
+            if c.is_lowercase() {
+                let m = sin_tilde(c.to_uppercase().next().unwrap_or(c));
+                if m.is_alphabetic() {
+                    m.to_lowercase().next().unwrap_or(m)
+                } else {
+                    c
+                }
+            } else {
+                sin_tilde(c)
+            }
+        })
+        .collect()
+}
+
 /// Igual que [`normalizar`] pero en minúsculas (para comparar cabeceras).
 pub fn normalizar_min(s: &str) -> String {
     normalizar(s).to_lowercase()
@@ -55,5 +74,9 @@ mod tests {
         assert_eq!(normalizar("pingüino"), "PINGUINO");
         assert_eq!(normalizar(""), "");
         assert_eq!(normalizar_min("Fecha Operación"), "fecha operacion");
+        assert_eq!(
+            quitar_tildes(r"Tráfico\d+ CAMIÓN ñ"),
+            r"Trafico\d+ CAMION n"
+        );
     }
 }

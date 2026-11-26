@@ -4,11 +4,13 @@
 //! esta biblioteca para que los tests de integración puedan usarla directamente.
 
 pub mod app;
+pub mod categorias;
 pub mod config;
 pub mod db;
 pub mod importar;
 pub mod logging;
 pub mod paths;
+pub mod reglas;
 pub mod texto;
 pub mod web;
 
