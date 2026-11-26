@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/countia.png" alt="Icono de CountIA" width="96">
+</p>
+
 # CountIA
 
 **Pequeña herramienta de contabilidad que funciona en local, pensada para autónomos y pymes.**
@@ -8,6 +12,23 @@ cuentas, ni nube, ni suscripciones.
 
 Es un único programa (`CountIA.exe`) que se abre en el navegador. No hace falta instalar nada más ni
 saber de informática: la interfaz está en español, con letra grande y mensajes claros.
+
+![Resumen de CountIA: ingresos, gastos y resultado del año, gráfico por meses y reparto por categorías](docs/capturas/resumen.png)
+
+<sub>Capturas hechas con datos ficticios.</sub>
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+    banco["🏦 Web del banco"] -->|descargas el extracto<br/>Excel, CSV o XML| importar["📄 Importar<br/>vista previa y<br/>sin duplicados"]
+    importar --> reglas["🏷️ Reglas<br/>«BIZUM» → Bizum<br/>«MODELO 791» → Tasas DGT"]
+    reglas --> bd[("💾 Base de datos<br/>en tu ordenador")]
+    bd --> mov["📋 Movimientos<br/>filtrar, buscar y<br/>cambiar a mano"]
+    bd --> res["📊 Resumen<br/>por mes y categoría"]
+    res -->|exportar| excel["📗 Excel / gestoría"]
+    bd -.->|cada día| copias["🗂️ Copias de seguridad"]
+```
 
 ## Qué hace
 
@@ -66,6 +87,10 @@ algo falla.
 3. **Movimientos** y **Resumen**: filtra por fechas o categoría, busca por concepto o importe y
    exporta lo que necesites a Excel.
 
+| Movimientos | Reglas y categorías |
+|---|---|
+| ![Lista de movimientos con filtros por fecha, categoría y texto, y totales del periodo](docs/capturas/movimientos.png) | ![Reglas de clasificación: «si el concepto contiene…, va a la categoría…», con prioridad](docs/capturas/reglas.png) |
+
 Si el extracto de tu banco no se lee bien, en «Copias y ajustes → Perfiles de banco» se puede
 describir su formato (separador, columnas, formato de fecha…) sin tocar el programa.
 
@@ -83,6 +108,10 @@ COUNTIA_DATA_DIR=dev-data cargo run            # arrancar con una carpeta de dat
 
 En modo debug, la web se lee de `web/` en cada petición: los cambios del frontend se ven al recargar
 el navegador, sin recompilar.
+
+Las capturas de este README (`docs/capturas/`) se rehacen con `scripts/generar-capturas.sh`, que
+arranca CountIA con un extracto ficticio en una carpeta temporal y las toma con Firefox headless
+(requiere `firefox`, `node` 22+ y Pillow).
 
 ### Compilar para Windows desde Linux
 
@@ -120,7 +149,7 @@ La arquitectura y las convenciones del código están descritas en [`CLAUDE.md`]
 
 ## Estado
 
-Versión 0.1. Funciona en Linux y en Windows (probado con wine). Falta probarlo con extractos reales de
+Versión 0.2. Funciona en Linux y en Windows (probado con wine). Falta probarlo con extractos reales de
 más bancos: si el tuyo no se lee bien, abre una *issue* con un extracto **anonimizado** (cambia
 nombres, conceptos e importes).
 

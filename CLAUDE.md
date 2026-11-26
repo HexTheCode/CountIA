@@ -15,6 +15,7 @@ cargo fmt                                     # formatear antes de cada commit
 COUNTIA_DATA_DIR=dev-data cargo run           # arrancar con datos de desarrollo (dev-data/ está en .gitignore)
 python3 scripts/generar-icono.py              # regenerar el icono provisional (requiere Pillow)
 python3 scripts/generar-fixtures-excel.py /tmp/fx   # hojas de cálculo ficticias de tests/fixtures (ver el script)
+scripts/generar-capturas.sh                   # capturas del README (docs/capturas/) con datos ficticios; firefox + node 22+ + Pillow
 for f in web/app.js web/grafico.js web/vistas/*.js; do node --check "$f"; done   # sintaxis del JS
 
 # Windows (compilación cruzada con mingw-w64; .cargo/config.toml pone el linker y wine como runner)
