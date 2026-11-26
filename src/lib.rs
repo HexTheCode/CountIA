@@ -4,6 +4,8 @@
 //! esta biblioteca para que los tests de integración puedan usarla directamente.
 
 pub mod app;
+#[cfg(windows)]
+pub mod bandeja;
 pub mod categorias;
 pub mod config;
 pub mod copias;

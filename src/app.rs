@@ -4,7 +4,7 @@ use crate::config::Config;
 use crate::db::Db;
 use crate::paths::Rutas;
 use crate::web::{self, Estado};
-use crate::{NOMBRE_APP, VERSION, copias, logging};
+use crate::{NOMBRE_APP, VERSION, copias, logging, plataforma};
 use anyhow::{Context, Result, bail};
 use std::fs::File;
 use tokio::sync::watch;
@@ -14,31 +14,60 @@ CountIA — contabilidad local
 
 Uso:
   countia               Arranca la aplicación
-  countia --install     Arrancar CountIA al encender Windows
-  countia --uninstall   Dejar de arrancar CountIA al encender Windows
+  countia --install     Instala CountIA en este usuario de Windows: lo copia a
+                        %LOCALAPPDATA%\\Programs\\CountIA, crea accesos directos en el menú
+                        Inicio y el escritorio y lo arranca al encender el ordenador
+  countia --uninstall   Quita el arranque automático, los accesos directos y el programa
+                        instalado (los datos no se borran)
   countia --version     Muestra la versión
 ";
 
 /// Punto de entrada. `args` no incluye el nombre del programa.
 pub fn ejecutar(args: Vec<String>) -> Result<()> {
     match args.first().map(String::as_str) {
-        None => arrancar(),
-        Some("--install") => autoarranque(true),
-        Some("--uninstall") => autoarranque(false),
+        None => arrancar().context("CountIA no ha podido arrancar"),
+        Some("--install") => instalar(),
+        Some("--uninstall") => desinstalar(),
         Some("--version" | "-V") => {
-            println!("{NOMBRE_APP} {VERSION}");
+            plataforma::mensaje(&format!("{NOMBRE_APP} {VERSION}"), false);
             Ok(())
         }
         Some("--help" | "-h") => {
-            print!("{AYUDA}");
+            plataforma::mensaje(AYUDA, false);
             Ok(())
         }
         Some(otro) => bail!("Opción desconocida: {otro}\n\n{AYUDA}"),
     }
 }
 
-fn autoarranque(_activar: bool) -> Result<()> {
-    bail!("El arranque automático solo está disponible en Windows")
+fn instalar() -> Result<()> {
+    let exe = plataforma::instalar()?;
+    plataforma::mensaje(
+        &format!(
+            "CountIA se ha instalado en:\n{}\n\n\
+             Tienes un acceso directo en el escritorio y en el menú Inicio, \
+             y CountIA se abrirá solo cada vez que enciendas el ordenador.",
+            exe.display()
+        ),
+        false,
+    );
+    Ok(())
+}
+
+fn desinstalar() -> Result<()> {
+    let d = plataforma::desinstalar()?;
+    let mut texto = String::from(
+        "CountIA ya no se abrirá al encender el ordenador y se han quitado los accesos directos.",
+    );
+    if !d.programa_borrado {
+        texto.push_str(&format!(
+            "\n\nPara terminar, cierra CountIA (icono junto al reloj → Salir) y borra la carpeta:\n{}",
+            d.carpeta.display()
+        ));
+    }
+    texto.push_str("\n\nTus datos no se han borrado.");
+    plataforma::mensaje(&texto, false);
+    Ok(())
 }
 
 fn arrancar() -> Result<()> {
@@ -49,7 +78,15 @@ fn arrancar() -> Result<()> {
         "arrancando {NOMBRE_APP} {VERSION}; datos en {}",
         rutas.datos.display()
     );
+    // El error se registra aquí: al salir de esta función se cierra el fichero de logs.
+    let r = arrancar_con_logs(rutas);
+    if let Err(e) = &r {
+        tracing::error!("{e:#}");
+    }
+    r
+}
 
+fn arrancar_con_logs(rutas: Rutas) -> Result<()> {
     let config = Config::cargar(&rutas.config);
 
     let Some(_bloqueo) = adquirir_instancia_unica(&rutas)? else {
@@ -76,7 +113,17 @@ fn arrancar() -> Result<()> {
         .build()
         .context("creando el runtime de tokio")?;
 
+    // El puerto se abre aquí para que un puerto ocupado se avise antes de mostrar la bandeja.
+    let listener = rt.block_on(web::escuchar(config.puerto))?;
     let (tx_apagado, rx_apagado) = watch::channel(false);
+
+    #[cfg(windows)]
+    {
+        let (url, carpeta) = (config.url(), rutas.datos.clone());
+        let servidor = servir(listener, db, rutas, config, rx_apagado);
+        crate::bandeja::ejecutar(rt, url, carpeta, tx_apagado, servidor)?;
+    }
+    #[cfg(not(windows))]
     rt.block_on(async move {
         tokio::spawn(async move {
             if tokio::signal::ctrl_c().await.is_ok() {
@@ -84,19 +131,20 @@ fn arrancar() -> Result<()> {
                 let _ = tx_apagado.send(true);
             }
         });
-        servir(db, rutas, config, rx_apagado).await
+        servir(listener, db, rutas, config, rx_apagado).await
     })?;
+
     tracing::info!("{NOMBRE_APP} cerrado");
     Ok(())
 }
 
 async fn servir(
+    listener: tokio::net::TcpListener,
     db: Db,
     rutas: Rutas,
     config: Config,
     mut apagado: watch::Receiver<bool>,
 ) -> Result<()> {
-    let listener = web::escuchar(config.puerto).await?;
     let url = config.url();
     tracing::info!("escuchando en {url}");
     if config.abrir_navegador {

@@ -23,19 +23,23 @@ pub struct Ajustes {
     version: &'static str,
     /// `null` si el sistema no lo admite (fuera de Windows).
     autoarranque: Option<bool>,
+    /// El programa en marcha es la copia instalada; `null` fuera de Windows.
+    instalada: Option<bool>,
     /// Hay cambios guardados que se aplicarán al reiniciar.
     reinicio_pendiente: bool,
 }
 
 fn ajustes(st: &Estado) -> Ajustes {
     let config = st.config.read().unwrap_or_else(|e| e.into_inner()).clone();
+    let instalacion = crate::plataforma::estado();
     Ajustes {
         reinicio_pendiente: config.puerto != st.arranque.puerto
             || config.https != st.arranque.https,
         config,
         carpeta_datos: st.rutas.datos.display().to_string(),
         version: crate::VERSION,
-        autoarranque: crate::plataforma::autoarranque_activo(),
+        autoarranque: instalacion.map(|i| i.autoarranque),
+        instalada: instalacion.map(|i| i.instalada),
     }
 }
 

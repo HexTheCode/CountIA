@@ -65,17 +65,37 @@
     const avisoReinicio = h('p', { class: 'aviso-error', hidden: !a.reinicio_pendiente },
       'Cierra CountIA y vuelve a abrirlo para aplicar el cambio de puerto o de HTTPS.');
 
+    // Solo se envía el arranque automático si cambia: activarlo instala el programa.
     const guardar = async () => {
       const datos = { puerto: Number(puerto.value), abrir_navegador: navegador.checked, https: https.checked };
-      if (autoarranque) datos.autoarranque = autoarranque.checked;
+      if (autoarranque && autoarranque.checked !== a.autoarranque) datos.autoarranque = autoarranque.checked;
       const r = await intentar(() => api('PUT', '/api/ajustes', datos));
       if (!r) return;
       aviso('Ajustes guardados');
-      avisoReinicio.hidden = !r.reinicio_pendiente;
+      pintarAjustes(zona);
     };
 
+    // Hay una versión instalada que arranca sola, pero la abierta ahora es otra (p. ej. una nueva
+    // descargada): se ofrece sustituir la instalada por esta.
+    const otraVersion = a.autoarranque && a.instalada === false ? h('div', { class: 'aviso-error' },
+      h('p', {}, 'Esta copia de CountIA no es la que está instalada en el ordenador. ',
+        'Si es una versión nueva, instálala para que sea la que se abra al encender el ordenador.'),
+      h('button', {
+        type: 'button', class: 'principal',
+        onclick: async () => {
+          if (await intentar(() => api('PUT', '/api/ajustes', { autoarranque: true }))) {
+            aviso('Versión instalada');
+            pintarAjustes(zona);
+          }
+        },
+      }, 'Instalar esta versión')) : null;
+
     vaciar(zona).append(...[
-      autoarranque ? h('p', {}, h('label', { for: 'aj-auto' }, autoarranque, ' Abrir CountIA automáticamente al encender el ordenador')) : null,
+      otraVersion,
+      autoarranque ? h('p', {}, h('label', { for: 'aj-auto' }, autoarranque, ' Abrir CountIA automáticamente al encender el ordenador'),
+        h('span', { class: 'ayuda', style: 'display:block;margin-left:2rem' },
+          'Al activarlo, CountIA se instala en este ordenador y se crea un acceso directo en el escritorio ',
+          'y en el menú Inicio.')) : null,
       h('p', {}, h('label', { for: 'aj-nav' }, navegador, ' Abrir esta página en el navegador al arrancar CountIA')),
       h('p', {}, h('label', { for: 'aj-https' }, https, ' Usar conexión cifrada (HTTPS)'),
         h('span', { class: 'ayuda', style: 'display:block;margin-left:2rem' },

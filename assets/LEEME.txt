@@ -1,0 +1,93 @@
+CountIA - Contabilidad de la autoescuela
+========================================
+
+CountIA guarda los movimientos del banco y los ordena por categorías. Funciona
+en este ordenador, sin internet: tus datos no salen de aquí.
+
+
+CÓMO EMPEZAR
+------------
+
+1. Haz doble clic en CountIA.exe.
+
+2. La primera vez, Windows puede mostrar un aviso azul que dice
+   "Windows protegió su PC". Es normal con programas nuevos. Pulsa
+   "Más información" y después "Ejecutar de todas formas".
+
+3. Se abrirá el navegador con CountIA.
+
+4. Para que CountIA se abra solo cada vez que enciendas el ordenador:
+   entra en "Copias y ajustes", marca la casilla "Abrir CountIA
+   automáticamente al encender el ordenador" y pulsa "Guardar ajustes".
+   CountIA se instala en el ordenador y aparece un acceso directo en el
+   escritorio. Después puedes borrar el CountIA.exe que descargaste.
+
+
+EL ICONO JUNTO AL RELOJ
+-----------------------
+
+Mientras CountIA está abierto, su icono aparece abajo a la derecha, junto al
+reloj. Si no lo ves, pulsa la flechita ^ que hay al lado.
+
+  - Clic en el icono: abre CountIA en el navegador.
+  - Clic derecho: menú con "Abrir CountIA", "Abrir la carpeta de datos"
+    y "Salir".
+
+Cerrar el navegador NO cierra CountIA: sigue abierto para cuando lo
+necesites. Para cerrarlo del todo: clic derecho en el icono y "Salir".
+
+
+TUS DATOS Y LAS COPIAS DE SEGURIDAD
+-----------------------------------
+
+Los datos están en la carpeta de datos (clic derecho en el icono y "Abrir la
+carpeta de datos"):
+
+  - countia.db   todos tus datos
+  - copias       una copia automática de cada día (se guardan las últimas 30)
+  - logs         registro de lo que hace el programa (útil si hay problemas)
+
+Recomendación: de vez en cuando, entra en "Copias y ajustes", pulsa
+"Exportar copia ahora" y guarda el fichero en un USB o en la nube.
+
+
+ACTUALIZAR A UNA VERSIÓN NUEVA
+------------------------------
+
+1. Clic derecho en el icono junto al reloj y "Salir".
+2. Doble clic en el CountIA.exe nuevo.
+3. En "Copias y ajustes", pulsa "Instalar esta versión".
+
+Tus datos se conservan.
+
+
+DESINSTALAR
+-----------
+
+1. Clic derecho en el icono junto al reloj y "Salir".
+2. Pulsa las teclas Windows + R, escribe lo siguiente (con las comillas) y
+   pulsa Aceptar:
+
+     "%LOCALAPPDATA%\Programs\CountIA\CountIA.exe" --uninstall
+
+3. Sigue las indicaciones del aviso.
+
+Tus datos NO se borran. Si quieres borrarlos también, borra la carpeta
+%APPDATA%\CountIA (escríbelo en la barra de direcciones del Explorador).
+
+
+SI ALGO NO FUNCIONA
+-------------------
+
+- "El puerto 8787 está ocupado por otro programa":
+  abre la carpeta %APPDATA%\CountIA, abre config.toml con el Bloc de notas,
+  cambia el número de "puerto = 8787" por otro (por ejemplo 8788), guarda y
+  vuelve a abrir CountIA.
+
+- El navegador no se abre solo:
+  escribe http://127.0.0.1:8787 en la barra de direcciones del navegador.
+
+- Al hacer doble clic en CountIA.exe solo se abre el navegador:
+  es normal, CountIA ya estaba abierto.
+
+- Para pedir ayuda, envía los ficheros de la carpeta "logs".

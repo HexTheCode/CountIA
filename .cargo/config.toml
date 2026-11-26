@@ -1,0 +1,5 @@
+# Compilación cruzada para Windows desde Linux (mingw-w64).
+# Los tests para Windows se ejecutan con wine: cargo test --target x86_64-pc-windows-gnu
+[target.x86_64-pc-windows-gnu]
+linker = "x86_64-w64-mingw32-gcc"
+runner = "wine"
