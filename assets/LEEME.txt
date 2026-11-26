@@ -1,5 +1,5 @@
-CountIA - Contabilidad de la autoescuela
-========================================
+CountIA - Contabilidad local sencilla
+=====================================
 
 CountIA guarda los movimientos del banco y los ordena por categorías. Funciona
 en este ordenador, sin internet: tus datos no salen de aquí.

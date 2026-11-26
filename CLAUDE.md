@@ -1,9 +1,9 @@
 # CountIA
 
-Contabilidad local para una autoescuela. Importa extractos bancarios (CSV/XML), clasifica los
-movimientos por reglas y los muestra en una web local. Es un único `.exe` en Rust para Windows 10
-(se desarrolla en Linux). El usuario final no es técnico: la interfaz y los mensajes van en español
-claro y con letra grande.
+Pequeña herramienta de contabilidad local para autónomos y pymes (nació para una autoescuela).
+Importa extractos bancarios (CSV/XML), clasifica los movimientos por reglas y los muestra en una web
+local. Es un único `.exe` en Rust para Windows 10 (se desarrolla en Linux). El usuario final no es
+técnico: la interfaz y los mensajes van en español claro y con letra grande.
 
 ## Comandos
 

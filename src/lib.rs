@@ -1,4 +1,4 @@
-//! CountIA: contabilidad local para una autoescuela.
+//! CountIA: pequeña herramienta de contabilidad local para autónomos y pymes.
 //!
 //! El binario (`src/main.rs`) es una capa fina sobre [`app::ejecutar`]. Toda la lógica vive en
 //! esta biblioteca para que los tests de integración puedan usarla directamente.

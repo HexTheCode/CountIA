@@ -2,6 +2,9 @@
 name = "countia"
 version = "0.1.0"
 edition = "2024"
+description = "Pequeña herramienta de contabilidad local para autónomos y pymes"
+license = "MIT"
+repository = "https://github.com/HexTheCode/CountIA"
 
 [dependencies]
 anyhow = "1.0.105"

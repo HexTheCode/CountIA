@@ -1,0 +1,111 @@
+# CountIA
+
+**Pequeña herramienta de contabilidad que funciona en local, pensada para autónomos y pymes.**
+
+Importas los extractos de tu banco, CountIA clasifica cada movimiento en categorías según unas reglas
+sencillas y te enseña cuánto entra y sale cada mes y en qué. Todo se queda en tu ordenador: no hay
+cuentas, ni nube, ni suscripciones.
+
+Es un único programa (`CountIA.exe`) que se abre en el navegador. No hace falta instalar nada más ni
+saber de informática: la interfaz está en español, con letra grande y mensajes claros.
+
+## Qué hace
+
+- **Importa extractos bancarios** en CSV o XML (incluido el estándar CAMT.053). Detecta solo el
+  separador, la codificación, el formato de fechas e importes y las columnas. Antes de guardar
+  enseña una vista previa y, si hay filas que no se pueden leer, dice cuáles y por qué.
+- **No duplica movimientos**: puedes importar el mismo extracto dos veces, o extractos que se solapan,
+  sin miedo.
+- **Clasifica automáticamente** con reglas del tipo «si el concepto contiene *BIZUM*, va a la
+  categoría *Bizum*». Las reglas y las categorías se crean y editan desde la propia web, y cualquier
+  movimiento se puede cambiar a mano.
+- **Resumen** por categoría y por mes, con gráficos, y **exportación a Excel** (CSV).
+- **Copias de seguridad automáticas** cada día (se guardan las últimas 30) y exportación de una copia
+  con un clic.
+- **En Windows**: icono junto al reloj, arranque automático al encender el ordenador e instalación sin
+  permisos de administrador.
+
+### Lo que no es
+
+CountIA no es un programa de facturación ni de contabilidad oficial: no hace facturas, ni asientos, ni
+presenta impuestos. Sirve para tener ordenados los movimientos del banco y saber de un vistazo cómo va
+el negocio. Para lo oficial, sigue con tu gestoría; CountIA te ayuda a llevarle las cuentas claras.
+
+## Privacidad
+
+- Los datos se guardan en una base de datos SQLite en tu ordenador
+  (`%APPDATA%\CountIA` en Windows, `~/.local/share/CountIA` en Linux).
+- La web solo escucha en `127.0.0.1`: no se puede abrir desde otro ordenador de la red ni desde
+  internet.
+- CountIA no envía tus datos a ningún sitio.
+
+## Instalación (Windows 10 y 11)
+
+1. Descarga el último `CountIA-<versión>.zip` de la página de
+   [Releases](https://github.com/HexTheCode/CountIA/releases) y descomprímelo.
+2. Haz doble clic en `CountIA.exe`. La primera vez, Windows puede mostrar el aviso
+   «Windows protegió su PC», porque el programa no está firmado: pulsa «Más información» y
+   «Ejecutar de todas formas».
+3. Se abre el navegador con CountIA. Para que arranque solo al encender el ordenador, ve a
+   «Copias y ajustes» y marca la casilla de arranque automático.
+
+El fichero `LEEME.txt` del zip explica el uso diario, cómo actualizar, cómo desinstalar y qué hacer si
+algo falla.
+
+## Primeros pasos
+
+1. **Importar extracto**: descarga el extracto desde la web de tu banco (CSV o XML) y arrástralo a la
+   página.
+2. **Reglas y categorías**: CountIA trae unas categorías y reglas de ejemplo (Bizum, transferencias,
+   recibos, comisiones, TPV, tasas…). Cámbialas, bórralas o añade las tuyas según tu negocio.
+   Pulsa «Reaplicar reglas» para volver a clasificar lo ya importado.
+3. **Movimientos** y **Resumen**: filtra por fechas o categoría, busca por concepto o importe y
+   exporta lo que necesites a Excel.
+
+Si el extracto de tu banco no se lee bien, en «Copias y ajustes → Perfiles de banco» se puede
+describir su formato (separador, columnas, formato de fecha…) sin tocar el programa.
+
+## Desarrollo
+
+CountIA está escrito en **Rust** (axum, SQLite con rusqlite) con un frontend en **JavaScript sin
+dependencias** (sin build ni CDN). Se desarrolla en Linux y se compila para Windows desde Linux.
+
+```bash
+cargo build                                    # compilar
+cargo test                                     # tests
+cargo clippy --all-targets -- -D warnings      # lint
+COUNTIA_DATA_DIR=dev-data cargo run            # arrancar con una carpeta de datos de pruebas
+```
+
+En modo debug, la web se lee de `web/` en cada petición: los cambios del frontend se ven al recargar
+el navegador, sin recompilar.
+
+### Compilar para Windows desde Linux
+
+Requisitos (en Arch Linux): `rustup` con el destino `x86_64-pc-windows-gnu`, `mingw-w64-gcc`, `zip` y,
+para probar, `wine`.
+
+```bash
+rustup target add x86_64-pc-windows-gnu
+scripts/build-windows.sh                       # genera dist/CountIA-<versión>.zip
+cargo test --target x86_64-pc-windows-gnu      # ejecuta los tests en wine
+```
+
+### Variables de entorno
+
+| Variable | Para qué |
+|---|---|
+| `COUNTIA_DATA_DIR` | Usar otra carpeta de datos (desarrollo y pruebas). |
+| `COUNTIA_LOG` | Nivel de detalle del registro (`info` por defecto; p. ej. `debug`). |
+
+La arquitectura y las convenciones del código están descritas en [`CLAUDE.md`](CLAUDE.md).
+
+## Estado
+
+Versión 0.1. Funciona en Linux y en Windows (probado con wine). Falta probarlo con extractos reales de
+más bancos: si el tuyo no se lee bien, abre una *issue* con un extracto **anonimizado** (cambia
+nombres, conceptos e importes).
+
+## Licencia
+
+[MIT](LICENSE).
