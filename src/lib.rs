@@ -6,8 +6,10 @@
 pub mod app;
 pub mod config;
 pub mod db;
+pub mod importar;
 pub mod logging;
 pub mod paths;
+pub mod texto;
 pub mod web;
 
 /// Nombre visible de la aplicación (título web, bandeja, registro, LÉEME…).

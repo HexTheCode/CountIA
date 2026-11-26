@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<ExtractoCuenta>
+  <Cabecera><Titular>AUTOESCUELA EJEMPLO SL</Titular><Cuenta>ES00 0000 0000 0000 0000 0000</Cuenta><FechaDesde>01/11/2026</FechaDesde><FechaHasta>15/11/2026</FechaHasta></Cabecera>
+  <Movimientos>
+    <Movimiento><FechaOperacion>03/11/2026</FechaOperacion><FechaValor>03/11/2026</FechaValor><Concepto>TASA DGT MODELO 791 EXAMEN PRÁCTICO</Concepto><Importe>-28,87</Importe><Saldo>4.971,13</Saldo></Movimiento>
+    <Movimiento><FechaOperacion>03/11/2026</FechaOperacion><FechaValor>03/11/2026</FechaValor><Concepto>BIZUM DE LUCÍA FERNÁNDEZ CLASES PRÁCTICAS</Concepto><Importe>150,00</Importe><Saldo>5.121,13</Saldo></Movimiento>
+    <Movimiento><FechaOperacion>04/11/2026</FechaOperacion><FechaValor>04/11/2026</FechaValor><Concepto>INGRESO EFECTIVO CAJERO 0123</Concepto><Importe>600,00</Importe><Saldo>5.721,13</Saldo></Movimiento>
+    <Movimiento><FechaOperacion>05/11/2026</FechaOperacion><FechaValor>05/11/2026</FechaValor><Concepto>TRANSFERENCIA DE PEDRO GÓMEZ RUIZ MATRÍCULA PERMISO B</Concepto><Importe>350,00</Importe><Saldo>6.071,13</Saldo></Movimiento>
+    <Movimiento><FechaOperacion>06/11/2026</FechaOperacion><FechaValor>06/11/2026</FechaValor><Concepto>RECIBO SEGURO VEHÍCULO AUTOESCUELA</Concepto><Importe>-1.245,60</Importe><Saldo>4.825,53</Saldo></Movimiento>
+    <Movimiento><FechaOperacion>07/11/2026</FechaOperacion><FechaValor>07/11/2026</FechaValor><Concepto>COMISIÓN MANTENIMIENTO CUENTA</Concepto><Importe>-12,00</Importe><Saldo>4.813,53</Saldo></Movimiento>
+    <Movimiento><FechaOperacion>10/11/2026</FechaOperacion><FechaValor>10/11/2026</FechaValor><Concepto>LIQUIDACIÓN TPV 0004567 VENTAS</Concepto><Importe>480,50</Importe><Saldo>5.294,03</Saldo></Movimiento>
+    <Movimiento><FechaOperacion>11/11/2026</FechaOperacion><FechaValor>11/11/2026</FechaValor><Concepto>TRANSFERENCIA A TALLERES EJEMPLO SL</Concepto><Importe>-320,00</Importe><Saldo>4.974,03</Saldo></Movimiento>
+    <Movimiento><FechaOperacion>12/11/2026</FechaOperacion><FechaValor>12/11/2026</FechaValor><Concepto>JEFATURA PROVINCIAL DE TRÁFICO TASA</Concepto><Importe>-94,05</Importe><Saldo>4.879,98</Saldo></Movimiento>
+    <Movimiento><FechaOperacion>12/11/2026</FechaOperacion><FechaValor>12/11/2026</FechaValor><Concepto>COMPRA TARJETA GASOLINERA EJEMPLO</Concepto><Importe>-65,30</Importe><Saldo>4.814,68</Saldo></Movimiento>
+    <Movimiento><FechaOperacion>13/11/2026</FechaOperacion><FechaValor>13/11/2026</FechaValor><Concepto>BIZUM A MARIO DÍAZ DEVOLUCIÓN</Concepto><Importe>-20,00</Importe><Saldo>4.794,68</Saldo></Movimiento>
+    <Movimiento><FechaOperacion>14/11/2026</FechaOperacion><FechaValor>14/11/2026</FechaValor><Concepto>REINTEGRO CAJERO</Concepto><Importe>-100,00</Importe><Saldo>4.694,68</Saldo></Movimiento>
+    <Movimiento><FechaOperacion>15/11/2026</FechaOperacion><FechaValor>15/11/2026</FechaValor><Concepto>VARIOS SIN CATEGORÍA</Concepto><Importe>-5,00</Importe><Saldo>4.689,68</Saldo></Movimiento>
+  </Movimientos>
+</ExtractoCuenta>
