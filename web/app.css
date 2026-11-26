@@ -241,6 +241,24 @@ th.ordenable:hover { color: var(--primario); }
 
 tbody tr:hover { background: var(--fondo); }
 
+/* Tablas con un formulario en cada fila (reglas, categorías, perfiles): los campos ocupan el ancho
+   de su columna y los botones quedan siempre a la vista, aunque la tabla no quepa y haya que
+   desplazarla de lado. */
+table.tabla-edicion th, table.tabla-edicion td { padding: .45rem .4rem; }
+table.tabla-edicion td > input[type=text],
+table.tabla-edicion td > input[type=number],
+table.tabla-edicion td > select { width: 100%; box-sizing: border-box; }
+table.tabla-edicion .acciones {
+  width: 1%;
+  white-space: nowrap;
+  position: sticky;
+  right: 0;
+  background: var(--superficie);
+  box-shadow: -8px 0 8px -8px rgba(0, 0, 0, .25);
+}
+table.tabla-edicion th.acciones { background: var(--fondo); }
+table.tabla-edicion .acciones .fila-form { flex-wrap: nowrap; gap: .5rem; }
+
 td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 td.fecha { white-space: nowrap; }
 td.concepto { min-width: 18rem; }

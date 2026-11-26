@@ -132,7 +132,7 @@
           aviso('Perfil guardado');
           pintarPerfiles(zona);
         },
-      }, nuevo ? '＋ Añadir' : 'Guardar');
+      }, nuevo ? '+ Añadir' : 'Guardar');
       const borrar = nuevo ? null : h('button', {
         type: 'button', class: 'peligro',
         onclick: async () => {
@@ -142,11 +142,11 @@
         },
       }, 'Borrar');
       return h('tr', {}, h('td', {}, nombre), h('td', {}, formato), h('td', {}, activo), h('td', {}, config),
-        h('td', {}, h('div', { class: 'fila-form' }, guardar, borrar)));
+        h('td', { class: 'acciones' }, h('div', { class: 'fila-form' }, guardar, borrar)));
     };
-    vaciar(zona).append(h('table', {},
+    vaciar(zona).append(h('table', { class: 'tabla-edicion' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Nombre'), h('th', {}, 'Formato'), h('th', {}, 'Activo'),
-        h('th', {}, 'Configuración'), h('th', {}, ''))),
+        h('th', {}, 'Configuración'), h('th', { class: 'acciones' }, ''))),
       h('tbody', {}, perfiles.map(fila), fila({ id: 0, nombre: '', formato: 'csv', config: {}, activo: true }))));
   }
 

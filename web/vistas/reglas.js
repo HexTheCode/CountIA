@@ -77,9 +77,12 @@
         const nueva = !r.id;
         const prio = h('input', { type: 'number', value: String(r.prioridad), style: 'width:6rem', 'aria-label': 'Prioridad' });
         const tipo = select(TIPOS, r.tipo);
-        const patron = h('input', { type: 'text', value: r.patron, size: 24, 'aria-label': 'Patrón', placeholder: 'Texto a buscar' });
+        tipo.style.minWidth = '9.5rem';
+        const patron = h('input', { type: 'text', value: r.patron, size: 24, 'aria-label': 'Patrón', placeholder: 'Texto a buscar', style: 'min-width:10rem' });
         const signo = select(SIGNOS, r.signo);
+        signo.style.minWidth = '10.5rem';
         const cat = CountIA.selectCategorias(cats, r.categoria_id);
+        cat.style.minWidth = '12rem';
         const activa = h('input', { type: 'checkbox', checked: r.activa, 'aria-label': 'Activa' });
         const datos = () => ({
           tipo: tipo.value, patron: patron.value, signo: signo.value,
@@ -95,7 +98,7 @@
             await cargar();
             await preguntarReaplicar();
           },
-        }, nueva ? '＋ Añadir' : 'Guardar');
+        }, nueva ? '+ Añadir' : 'Guardar');
         const borrar = nueva ? null : h('button', {
           type: 'button', class: 'peligro',
           onclick: async () => {
@@ -107,13 +110,14 @@
         }, 'Borrar');
         return h('tr', {},
           h('td', {}, prio), h('td', {}, tipo), h('td', {}, patron), h('td', {}, signo),
-          h('td', {}, cat), h('td', {}, activa), h('td', {}, h('div', { class: 'fila-form' }, guardar, borrar)));
+          h('td', {}, cat), h('td', {}, activa),
+          h('td', { class: 'acciones' }, h('div', { class: 'fila-form' }, guardar, borrar)));
       };
 
-      zonaReglas.append(h('table', {},
+      zonaReglas.append(h('table', { class: 'tabla-edicion' },
         h('thead', {}, h('tr', {},
           h('th', {}, 'Prioridad'), h('th', {}, 'Tipo'), h('th', {}, 'Patrón'), h('th', {}, 'Se aplica a'),
-          h('th', {}, 'Categoría'), h('th', {}, 'Activa'), h('th', {}, ''))),
+          h('th', {}, 'Categoría'), h('th', {}, 'Activa'), h('th', { class: 'acciones' }, ''))),
         h('tbody', {},
           filaRegla({ id: 0, prioridad: 100, tipo: 'contiene', patron: '', signo: 'ambos', categoria_id: cats[0].id, activa: true }),
           reglas.map(filaRegla))));
@@ -135,7 +139,7 @@
             CountIA.invalidarCategorias();
             cargar();
           },
-        }, nueva ? '＋ Añadir' : 'Guardar');
+        }, nueva ? '+ Añadir' : 'Guardar');
         const borrar = nueva ? null : h('button', {
           type: 'button', class: 'peligro',
           onclick: async () => {
@@ -152,12 +156,12 @@
           h('td', {}, color), h('td', {}, nombre),
           h('td', { class: 'num' }, nueva ? '' : String(c.movimientos)),
           h('td', { class: 'num' }, nueva ? '' : String(c.reglas)),
-          h('td', {}, h('div', { class: 'fila-form' }, guardar, borrar)));
+          h('td', { class: 'acciones' }, h('div', { class: 'fila-form' }, guardar, borrar)));
       };
-      zonaCategorias.append(h('table', {},
+      zonaCategorias.append(h('table', { class: 'tabla-edicion' },
         h('thead', {}, h('tr', {},
           h('th', {}, 'Color'), h('th', {}, 'Nombre'), h('th', { class: 'num' }, 'Movimientos'),
-          h('th', { class: 'num' }, 'Reglas'), h('th', {}, ''))),
+          h('th', { class: 'num' }, 'Reglas'), h('th', { class: 'acciones' }, ''))),
         h('tbody', {}, filaCat({ id: 0, nombre: '', color: '#6b7280' }), cats.map(filaCat))));
     }
 

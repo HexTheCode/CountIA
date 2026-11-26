@@ -144,15 +144,26 @@
         h('td', { class: 'num' }, String(i.duplicados)),
         celdaErr);
       if (i.errores > 0) {
-        vaciar(celdaErr).append(h('button', {
-          type: 'button', class: 'pequeno',
+        // Botón que muestra u oculta los errores; se piden al servidor solo la primera vez.
+        let detalle = null;
+        const textoVer = `Ver ${i.errores}`;
+        const boton = h('button', {
+          type: 'button', class: 'pequeno', 'aria-expanded': 'false',
           onclick: async () => {
-            const errs = await intentar(() => api('GET', `/api/importaciones/${i.id}/errores`));
-            if (!errs) return;
-            const det = h('tr', {}, h('td', { colspan: '6' }, tablaErrores(errs, errs.length)));
-            tr.after(det);
+            if (!detalle) {
+              boton.disabled = true;
+              const errs = await intentar(() => api('GET', `/api/importaciones/${i.id}/errores`));
+              boton.disabled = false;
+              if (!errs) return;
+              detalle = h('tr', { hidden: true }, h('td', { colspan: '6' }, tablaErrores(errs, errs.length)));
+              tr.after(detalle);
+            }
+            detalle.hidden = !detalle.hidden;
+            boton.textContent = detalle.hidden ? textoVer : 'Ocultar';
+            boton.setAttribute('aria-expanded', String(!detalle.hidden));
           },
-        }, `Ver ${i.errores}`));
+        }, textoVer);
+        vaciar(celdaErr).append(boton);
       }
       return tr;
     }
