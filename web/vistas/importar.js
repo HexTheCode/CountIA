@@ -7,7 +7,7 @@
   async function render(cont) {
     const zonaResultado = h('div');
     const zonaHistorial = h('div', { class: 'tabla-contenedor' });
-    const entrada = h('input', { type: 'file', accept: '.csv,.xml,.txt', hidden: true });
+    const entrada = h('input', { type: 'file', accept: '.csv,.txt,.xls,.xlsx,.ods,.xml', hidden: true });
 
     const zona = h('div', {
       class: 'zona-soltar', tabindex: '0', role: 'button',
@@ -16,7 +16,7 @@
       onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); entrada.click(); } },
     },
     h('span', { class: 'grande' }, '📄 Arrastra aquí el extracto del banco'),
-    h('span', {}, 'o pulsa para buscarlo en el ordenador (CSV o XML)'));
+    h('span', {}, 'o pulsa para buscarlo en el ordenador (Excel, CSV o XML)'));
 
     zona.addEventListener('dragover', e => { e.preventDefault(); zona.classList.add('encima'); });
     zona.addEventListener('dragleave', () => zona.classList.remove('encima'));
@@ -76,7 +76,8 @@
       vaciar(zonaResultado).append(h('div', { class: 'tarjeta' },
         h('h2', {}, `Vista previa de «${vp.fichero}»`),
         h('p', { class: 'ayuda' },
-          `Formato ${vp.formato.toUpperCase()} · codificación ${vp.codificacion} · perfil «${vp.perfil}»`),
+          [`Formato ${vp.formato.toUpperCase()}`, vp.codificacion && `codificación ${vp.codificacion}`, `perfil «${vp.perfil}»`]
+            .filter(Boolean).join(' · ')),
         h('div', { class: 'cifras' },
           cifra('Movimientos nuevos', vp.nuevos, 'ingreso'),
           cifra('Ya importados (se ignorarán)', vp.duplicados, ''),

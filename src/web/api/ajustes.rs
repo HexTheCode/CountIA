@@ -152,8 +152,8 @@ fn validar_perfil(d: &DatosPerfil) -> anyhow::Result<(String, String, String)> {
     if nombre.is_empty() {
         return Err(validacion("El perfil necesita un nombre"));
     }
-    if !matches!(d.formato.as_str(), "auto" | "csv" | "xml") {
-        return Err(validacion("Formato no válido (auto, csv o xml)"));
+    if !matches!(d.formato.as_str(), "auto" | "csv" | "xml" | "excel") {
+        return Err(validacion("Formato no válido (auto, csv, xml o excel)"));
     }
     let config: ConfigPerfil = serde_json::from_value(d.config.clone())
         .map_err(|e| validacion(format!("Configuración no válida: {e}")))?;

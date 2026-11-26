@@ -55,6 +55,19 @@ pub fn analizar(texto: &str, cfg: &ConfigPerfil) -> Result<Parseo, String> {
         }
     }
 
+    analizar_filas(filas, cfg, &sep.to_string(), &mut parseo)?;
+    Ok(parseo)
+}
+
+/// Analiza una tabla ya separada en celdas de texto: `(nº de fila en el fichero, celdas)`.
+/// La usan el CSV y las hojas de cálculo (ver [`super::excel`]). `unir` es el texto con el que
+/// se juntan las celdas para mostrar el contenido de una fila con error.
+pub(super) fn analizar_filas(
+    filas: Vec<(usize, Vec<String>)>,
+    cfg: &ConfigPerfil,
+    unir: &str,
+    parseo: &mut Parseo,
+) -> Result<(), String> {
     let fin = filas.len().saturating_sub(cfg.saltar_fin);
     let inicio_util = cfg.saltar_inicio.min(fin);
     parseo.ignoradas += filas.len() - (fin - inicio_util);
@@ -93,11 +106,11 @@ pub fn analizar(texto: &str, cfg: &ConfigPerfil) -> Result<Parseo, String> {
             Fila::Error(motivo) => parseo.errores.push(ErrorFila {
                 fila: *linea,
                 motivo,
-                contenido: celdas.join(&sep.to_string()),
+                contenido: celdas.join(unir),
             }),
         }
     }
-    Ok(parseo)
+    Ok(())
 }
 
 enum Fila {

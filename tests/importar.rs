@@ -170,3 +170,88 @@ fn ficheros_no_validos() {
     assert!(analizar(b"<html><body>hola</body></html>", &g).is_err());
     assert!(analizar(&[0xFF, 0x00, 0x13, 0x88, 0x01], &g).is_err());
 }
+
+// --- Hojas de cálculo ---------------------------------------------------------------------
+
+fn con_perfiles_de_la_bd(nombre: &str) -> Analisis {
+    let db = Db::en_memoria().unwrap();
+    let perfiles = countia::importar::perfil::cargar(&db.bloquear()).unwrap();
+    analizar(&fixture(nombre), &perfiles).unwrap_or_else(|e| panic!("{nombre}: {e}"))
+}
+
+#[test]
+fn kutxabank_xls_con_su_perfil() {
+    let a = con_perfiles_de_la_bd("kutxabank.xls");
+    assert_eq!(a.formato, Formato::Excel);
+    assert_eq!(a.perfil, "Kutxabank (Excel)");
+    assert_eq!(a.codificacion, "");
+    assert_eq!(a.movimientos.len(), 10);
+    assert!(a.errores.is_empty(), "{:?}", a.errores);
+    assert_eq!(a.ignoradas, 2); // título y cabecera
+
+    let m = &a.movimientos[0];
+    // Nº de fila tal como lo muestra Excel (el listado empieza en la fila 5).
+    assert_eq!(m.fila, 9);
+    assert_eq!(m.fecha.to_string(), "2026-07-01");
+    assert_eq!(m.concepto, "LIQ. DE INT.HASTA 30.06.26");
+    assert_eq!(m.importe_cent, 0);
+    assert_eq!(m.saldo_cent, Some(862_093));
+
+    let importes: Vec<i64> = a.movimientos.iter().map(|m| m.importe_cent).collect();
+    assert_eq!(
+        importes,
+        [
+            0, -18_576, -3_190, 4_000, -9_405, 100_000, -65_000, -500, 12_150, -124_560
+        ]
+    );
+    // La conversión desde coma flotante es exacta: cada saldo es el anterior más el importe.
+    for par in a.movimientos.windows(2) {
+        assert_eq!(
+            par[0].saldo_cent.unwrap() + par[1].importe_cent,
+            par[1].saldo_cent.unwrap()
+        );
+    }
+}
+
+#[test]
+fn kutxabank_xls_tambien_con_el_perfil_generico() {
+    let a = leer("kutxabank.xls");
+    assert_eq!(a.movimientos.len(), 10);
+    assert!(a.errores.is_empty(), "{:?}", a.errores);
+    assert_eq!(a.movimientos[9].concepto, "RECIBO SEGURO VEHICULO EJEMPLO");
+    assert_eq!(a.movimientos[9].saldo_cent, Some(757_012));
+}
+
+#[test]
+fn hoja_de_calculo_con_varias_hojas_y_fechas_de_excel() {
+    let a = leer("varias_hojas.xlsx");
+    assert_eq!(a.formato, Formato::Excel);
+    assert_eq!(a.movimientos.len(), 3);
+    let fechas: Vec<String> = a.movimientos.iter().map(|m| m.fecha.to_string()).collect();
+    assert_eq!(fechas, ["2026-11-02", "2026-11-03", "2026-11-04"]);
+    assert_eq!(a.movimientos[1].importe_cent, -4_537);
+    assert_eq!(a.movimientos[2].saldo_cent, Some(176_738));
+}
+
+#[test]
+fn reimportar_hoja_de_calculo_no_duplica() {
+    let db = Db::en_memoria().unwrap();
+    assert_eq!(importar(&db, "kutxabank.xls").nuevos, 10);
+    let r = importar(&db, "kutxabank.xls");
+    assert_eq!((r.nuevos, r.duplicados), (0, 10));
+    assert_eq!(total_movimientos(&db), 10);
+}
+
+#[test]
+fn hojas_de_calculo_no_validas() {
+    let g = [Perfil::generico()];
+    let ole2_roto = [
+        &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1][..],
+        &[0; 600],
+    ]
+    .concat();
+    for bytes in [ole2_roto, b"PK\x03\x04no es un zip de verdad".to_vec()] {
+        let e = analizar(&bytes, &g).unwrap_err();
+        assert!(e.contains("hoja de cálculo"), "{e}");
+    }
+}

@@ -11,9 +11,10 @@ saber de informática: la interfaz está en español, con letra grande y mensaje
 
 ## Qué hace
 
-- **Importa extractos bancarios** en CSV o XML (incluido el estándar CAMT.053). Detecta solo el
-  separador, la codificación, el formato de fechas e importes y las columnas. Antes de guardar
-  enseña una vista previa y, si hay filas que no se pueden leer, dice cuáles y por qué.
+- **Importa extractos bancarios** en Excel (`.xls`, `.xlsx`), OpenDocument (`.ods`), CSV o XML
+  (incluido el estándar CAMT.053). Detecta solo el separador, la codificación, el formato de fechas
+  e importes y las columnas, y trae un perfil listo para el Excel de **Kutxabank**. Antes de
+  guardar enseña una vista previa y, si hay filas que no se pueden leer, dice cuáles y por qué.
 - **No duplica movimientos**: puedes importar el mismo extracto dos veces, o extractos que se solapan,
   sin miedo.
 - **Clasifica automáticamente** con reglas del tipo «si el concepto contiene *BIZUM*, va a la
@@ -54,7 +55,7 @@ algo falla.
 
 ## Primeros pasos
 
-1. **Importar extracto**: descarga el extracto desde la web de tu banco (CSV o XML) y arrástralo a la
+1. **Importar extracto**: descarga el extracto desde la web de tu banco (Excel, CSV o XML) y arrástralo a la
    página.
 2. **Reglas y categorías**: CountIA trae unas categorías y reglas de ejemplo (Bizum, transferencias,
    recibos, comisiones, TPV, tasas…). Cámbialas, bórralas o añade las tuyas según tu negocio.

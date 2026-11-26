@@ -51,6 +51,7 @@ pub fn guardar(
             match a.formato {
                 super::Formato::Csv => "csv",
                 super::Formato::Xml => "xml",
+                super::Formato::Excel => "excel",
             },
             a.perfil,
             (a.movimientos.len() + a.errores.len()) as i64,

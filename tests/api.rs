@@ -385,7 +385,20 @@ async fn ajustes_copias_y_perfiles() {
     assert!(r["error"].as_str().unwrap().contains("separdor"));
 
     let (_, lista) = c.get_json("/api/perfiles").await;
-    assert_eq!(lista.as_array().unwrap().len(), 2);
+    let nombres: Vec<&str> = lista
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["nombre"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        nombres,
+        [
+            "Genérico (detección automática)",
+            "Kutxabank (Excel)",
+            "Banco Inventado"
+        ]
+    );
 }
 
 #[tokio::test]
@@ -401,4 +414,48 @@ async fn http2_sin_cabecera_host_usa_authority() {
     assert_eq!(st, StatusCode::OK);
     let (st, _) = c.enviar(req("https://evil.com:8787/api/salud")).await;
     assert_eq!(st, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn importar_excel_de_kutxabank() {
+    let c = Cliente::nuevo();
+    let (st, prev) = c
+        .subir(
+            "/api/importar/previsualizar",
+            "kutxabank.xls",
+            &fixture("kutxabank.xls"),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{prev}");
+    assert_eq!(prev["formato"], "excel");
+    assert_eq!(prev["perfil"], "Kutxabank (Excel)");
+    assert_eq!(prev["movimientos"], 10);
+    // Las abreviaturas de Kutxabank se clasifican con las reglas iniciales.
+    let categoria = |concepto: &str| {
+        prev["filas"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["concepto"].as_str().unwrap().starts_with(concepto))
+            .map(|f| f["categoria"].clone())
+            .unwrap()
+    };
+    assert_eq!(categoria("TARJ.CRDTO"), "TPV / tarjeta");
+    assert_eq!(categoria("IMPUESTO DE HACIENDA TASAS"), "Tasas DGT");
+    assert_eq!(categoria("ENVIO BIZUM"), "Bizum");
+    assert_eq!(categoria("ING.CAJERO"), "Ingreso en cajero");
+    assert_eq!(categoria("OP.NET"), "Transferencias emitidas");
+    assert_eq!(categoria("TRASPASO"), "Transferencias emitidas");
+    assert_eq!(categoria("TRANSF."), "Transferencias recibidas");
+
+    let (st, r) = c
+        .json(
+            Method::POST,
+            "/api/importar/confirmar",
+            serde_json::json!({ "token": prev["token"] }),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{r}");
+    let (_, lista) = c.get_json("/api/importaciones").await;
+    assert_eq!(lista[0]["formato"], "excel");
 }

@@ -1,12 +1,14 @@
-//! Importación de extractos bancarios (CSV y XML).
+//! Importación de extractos bancarios (CSV, hoja de cálculo y XML).
 //!
-//! Flujo: bytes → [`codificacion::decodificar`] → detección de formato → se prueba cada perfil
+//! Flujo: bytes → detección de formato (hoja de cálculo por su firma; si no, se decodifica el
+//! texto con [`codificacion::decodificar`] y se distingue XML de CSV) → se prueba cada perfil
 //! de banco compatible y gana el que obtiene más movimientos válidos → [`asignar_huellas`].
 //! El guardado en la BD está en [`guardar`].
 
 pub mod codificacion;
 pub mod csv;
 pub mod dinero;
+pub mod excel;
 pub mod fecha;
 pub mod guardar;
 pub mod perfil;
@@ -53,11 +55,14 @@ pub struct Parseo {
 pub enum Formato {
     Csv,
     Xml,
+    /// Hoja de cálculo: Excel (`.xls`, `.xlsx`) u OpenDocument (`.ods`).
+    Excel,
 }
 
 #[derive(Debug)]
 pub struct Analisis {
     pub formato: Formato,
+    /// Codificación del texto; vacía en las hojas de cálculo.
     pub codificacion: &'static str,
     pub perfil: String,
     pub movimientos: Vec<Movimiento>,
@@ -72,11 +77,18 @@ pub fn analizar(bytes: &[u8], perfiles: &[Perfil]) -> Result<Analisis, String> {
     if bytes.iter().all(|b| b.is_ascii_whitespace()) {
         return Err("El fichero está vacío.".into());
     }
-    let (texto, codificacion) = codificacion::decodificar(bytes);
-    let formato = if texto.trim_start().starts_with('<') {
-        Formato::Xml
+    // Una hoja de cálculo se lee una sola vez y se prueba con cada perfil.
+    let (formato, texto, libro, codificacion) = if excel::es_hoja_de_calculo(bytes) {
+        let libro = excel::Libro::leer(bytes)?;
+        (Formato::Excel, String::new(), Some(libro), "")
     } else {
-        Formato::Csv
+        let (texto, codificacion) = codificacion::decodificar(bytes);
+        let formato = if texto.trim_start().starts_with('<') {
+            Formato::Xml
+        } else {
+            Formato::Csv
+        };
+        (formato, texto, None, codificacion)
     };
 
     let mut mejor: Option<(Parseo, &Perfil)> = None;
@@ -87,13 +99,15 @@ pub fn analizar(bytes: &[u8], perfiles: &[Perfil]) -> Result<Analisis, String> {
             (FormatoPerfil::Auto, _)
                 | (FormatoPerfil::Csv, Formato::Csv)
                 | (FormatoPerfil::Xml, Formato::Xml)
+                | (FormatoPerfil::Excel, Formato::Excel)
         );
         if !compatible {
             continue;
         }
-        let r = match formato {
-            Formato::Csv => csv::analizar(&texto, &p.config),
-            Formato::Xml => xml::analizar(&texto, &p.config),
+        let r = match (formato, &libro) {
+            (Formato::Excel, Some(libro)) => excel::analizar(libro, &p.config),
+            (Formato::Xml, _) => xml::analizar(&texto, &p.config),
+            _ => csv::analizar(&texto, &p.config),
         };
         match r {
             Ok(parseo) => {

@@ -1,7 +1,7 @@
 # CountIA
 
 Pequeña herramienta de contabilidad local para autónomos y pymes (nació para una autoescuela).
-Importa extractos bancarios (CSV/XML), clasifica los movimientos por reglas y los muestra en una web
+Importa extractos bancarios (Excel/CSV/XML), clasifica los movimientos por reglas y los muestra en una web
 local. Es un único `.exe` en Rust para Windows 10 (se desarrolla en Linux). El usuario final no es
 técnico: la interfaz y los mensajes van en español claro y con letra grande.
 
@@ -14,6 +14,7 @@ cargo clippy --all-targets -- -D warnings     # debe quedar limpio
 cargo fmt                                     # formatear antes de cada commit
 COUNTIA_DATA_DIR=dev-data cargo run           # arrancar con datos de desarrollo (dev-data/ está en .gitignore)
 python3 scripts/generar-icono.py              # regenerar el icono provisional (requiere Pillow)
+python3 scripts/generar-fixtures-excel.py /tmp/fx   # hojas de cálculo ficticias de tests/fixtures (ver el script)
 for f in web/app.js web/grafico.js web/vistas/*.js; do node --check "$f"; done   # sintaxis del JS
 
 # Windows (compilación cruzada con mingw-w64; .cargo/config.toml pone el linker y wine como runner)
@@ -43,8 +44,8 @@ Biblioteca (`src/lib.rs`) más un binario fino (`src/main.rs`), para que `tests/
 | `app.rs` | Línea de comandos (`--install`, `--uninstall`), instancia única (bloqueo de `countia.lock`), copia diaria antes de abrir la BD, runtime de tokio, HTTP/HTTPS y apagado ordenado (canal `watch`; Ctrl+C en Linux, «Salir» de la bandeja en Windows). El puerto se abre antes de mostrar la bandeja para avisar si está ocupado. |
 | `paths.rs`, `config.rs` | Carpeta de datos (`countia.db`, `config.toml`, `copias/`, `logs/`, `tls/`) y configuración (puerto, https, abrir_navegador). |
 | `logging.rs` | `tracing`, con el fichero activo `logs/countia.log` rotado a diario a `countia-AAAA-MM-DD.log` (se conservan 30). |
-| `db/` | Una conexión SQLite en un `Mutex`; desde async se usa `Db::con(\|conn\| …)` (spawn_blocking). `migraciones.rs` usa `PRAGMA user_version` y carga los datos iniciales (categorías, reglas y perfil genérico). |
-| `importar/` | `codificacion` (BOM/UTF-8/Windows-1252), `dinero` (texto → céntimos), `fecha`, `csv` (separador y cabecera automáticos, cargo/abono), `xml` (genérico + CAMT.053), `perfil` (perfiles de banco en JSON), `guardar` (inserción con deduplicación). `analizar()` prueba todos los perfiles activos y se queda con el que lee más movimientos. |
+| `db/` | Una conexión SQLite en un `Mutex`; desde async se usa `Db::con(\|conn\| …)` (spawn_blocking). `migraciones.rs` usa `PRAGMA user_version` y carga los datos iniciales (categorías, reglas, perfil genérico; la v2 añade el formato `excel`, el perfil de Kutxabank y reglas para sus abreviaturas). |
+| `importar/` | `codificacion` (BOM/UTF-8/Windows-1252), `dinero` (texto → céntimos), `fecha`, `csv` (separador y cabecera automáticos, cargo/abono; `analizar_filas` analiza cualquier tabla de textos), `excel` (`.xls`/`.xlsx`/`.ods` con calamine, detectado por la firma del fichero: cada hoja se pasa a textos y va por `csv::analizar_filas`; los números de Excel se convierten a texto con 2 decimales en la frontera), `xml` (genérico + CAMT.053), `perfil` (perfiles de banco en JSON), `guardar` (inserción con deduplicación). `analizar()` prueba todos los perfiles activos y se queda con el que lee más movimientos; en empate gana el primero, y `perfil::cargar` pone los de un banco concreto antes que los automáticos. |
 | `reglas.rs` | Motor de clasificación y CRUD de reglas; reaplicar, clasificar a mano y volver a automático. |
 | `categorias.rs` | CRUD de categorías ("Sin clasificar" es `categoria_id IS NULL`, no una fila). |
 | `movimientos.rs` | `Filtro` (fechas, categoría, texto/importe, ingreso/gasto) → SQL; listado paginado con totales. |

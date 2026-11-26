@@ -26,6 +26,8 @@ pub enum FormatoPerfil {
     Auto,
     Csv,
     Xml,
+    /// Hoja de cálculo (Excel u OpenDocument). Se configura igual que un CSV.
+    Excel,
 }
 
 impl FormatoPerfil {
@@ -33,6 +35,7 @@ impl FormatoPerfil {
         match s {
             "csv" => Self::Csv,
             "xml" => Self::Xml,
+            "excel" => Self::Excel,
             _ => Self::Auto,
         }
     }
@@ -42,6 +45,7 @@ impl FormatoPerfil {
             Self::Auto => "auto",
             Self::Csv => "csv",
             Self::Xml => "xml",
+            Self::Excel => "excel",
         }
     }
 }
@@ -130,8 +134,12 @@ impl Perfil {
 
 /// Perfiles activos de la BD. Un perfil con JSON no válido se descarta con un aviso en el log.
 pub fn cargar(conn: &rusqlite::Connection) -> anyhow::Result<Vec<Perfil>> {
-    let mut st =
-        conn.prepare("SELECT id, nombre, formato, config FROM perfiles_banco WHERE activo = 1")?;
+    // Los perfiles de un banco concreto van antes que los automáticos: en caso de empate al
+    // importar, gana el primero, y el del banco describe mejor de dónde viene el extracto.
+    let mut st = conn.prepare(
+        "SELECT id, nombre, formato, config FROM perfiles_banco WHERE activo = 1
+         ORDER BY formato = 'auto', id",
+    )?;
     let filas = st
         .query_map([], |r| {
             Ok((

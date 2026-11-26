@@ -25,7 +25,7 @@
           'Un perfil indica cómo leer el extracto de un banco concreto. El perfil genérico detecta casi todo solo; ',
           'si un banco no se lee bien, se puede añadir un perfil sin reinstalar el programa. Al importar se prueban ',
           'todos los perfiles activos y se usa el que lee más movimientos.'),
-        h('p', { class: 'ayuda' }, 'Ejemplo de configuración CSV con columnas fijas (se cuentan desde 1):'),
+        h('p', { class: 'ayuda' }, 'Ejemplo de configuración CSV o Excel con columnas fijas (se cuentan desde 1):'),
         h('pre', { class: 'codigo' }, JSON.stringify({
           separador: ';', decimal: 'coma', formatos_fecha: ['%d/%m/%Y'], saltar_inicio: 4, saltar_fin: 1,
           columnas: { fecha: 1, concepto: 3, importe: 4, saldo: 5 },
@@ -116,7 +116,7 @@
       const nuevo = !p.id;
       const nombre = h('input', { type: 'text', value: p.nombre, size: 22, 'aria-label': 'Nombre', placeholder: 'Nombre del banco' });
       const formato = h('select', {}, h('option', { value: 'auto' }, 'Automático'),
-        h('option', { value: 'csv' }, 'CSV'), h('option', { value: 'xml' }, 'XML'));
+        h('option', { value: 'csv' }, 'CSV'), h('option', { value: 'excel' }, 'Excel'), h('option', { value: 'xml' }, 'XML'));
       formato.value = p.formato;
       const activo = h('input', { type: 'checkbox', checked: p.activo, 'aria-label': 'Activo' });
       const config = h('textarea', { rows: 4, cols: 44, spellcheck: false, 'aria-label': 'Configuración JSON' },
