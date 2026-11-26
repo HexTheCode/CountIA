@@ -28,7 +28,9 @@
 
     const tabla = h('div', { class: 'tabla-contenedor' });
     const cifras = h('div', { class: 'cifras' });
-    const paginacion = h('div', { class: 'paginacion' });
+    // Los mismos controles encima y debajo de la tabla, para no tener que bajar hasta el final.
+    const paginacionArriba = h('div', { class: 'paginacion arriba' });
+    const paginacionAbajo = h('div', { class: 'paginacion' });
     const enlaceExportar = h('a', { class: 'boton', href: '#', download: '' }, '⬇ Exportar a Excel (CSV)');
 
     let temporizador = null;
@@ -82,8 +84,9 @@
           h('span', { class: 'ayuda' }, 'Pulsa en el título de una columna para ordenar. ',
             'Cambia la categoría de un movimiento con su desplegable.'),
           enlaceExportar),
+        paginacionArriba,
         tabla,
-        paginacion));
+        paginacionAbajo));
 
     async function cargar() {
       const q = query({ ...filtro(), orden: estado.orden, dir: estado.dir, pagina: estado.pagina, tam: estado.tam });
@@ -190,15 +193,17 @@
     }
 
     function pintarPaginacion(d) {
-      vaciar(paginacion);
-      if (d.paginas <= 1) return;
       const ir = p => { estado.pagina = p; cargar(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-      paginacion.append(
-        h('button', { type: 'button', disabled: d.pagina <= 1, onclick: () => ir(1) }, '⏮ Primera'),
-        h('button', { type: 'button', disabled: d.pagina <= 1, onclick: () => ir(d.pagina - 1) }, '◀ Anterior'),
-        h('span', {}, `Página ${d.pagina} de ${d.paginas}`),
-        h('button', { type: 'button', disabled: d.pagina >= d.paginas, onclick: () => ir(d.pagina + 1) }, 'Siguiente ▶'),
-        h('button', { type: 'button', disabled: d.pagina >= d.paginas, onclick: () => ir(d.paginas) }, 'Última ⏭'));
+      for (const zona of [paginacionArriba, paginacionAbajo]) {
+        vaciar(zona);
+        if (d.paginas <= 1) continue;
+        zona.append(
+          h('button', { type: 'button', disabled: d.pagina <= 1, onclick: () => ir(1) }, '⏮ Primera'),
+          h('button', { type: 'button', disabled: d.pagina <= 1, onclick: () => ir(d.pagina - 1) }, '◀ Anterior'),
+          h('span', {}, `Página ${d.pagina} de ${d.paginas}`),
+          h('button', { type: 'button', disabled: d.pagina >= d.paginas, onclick: () => ir(d.pagina + 1) }, 'Siguiente ▶'),
+          h('button', { type: 'button', disabled: d.pagina >= d.paginas, onclick: () => ir(d.paginas) }, 'Última ⏭'));
+      }
     }
 
     await cargar();

@@ -321,6 +321,8 @@ td.concepto { min-width: 18rem; }
 }
 
 .paginacion { display: flex; align-items: center; gap: .75rem; justify-content: center; margin-top: 1rem; }
+.paginacion.arriba { margin: 0 0 1rem; }
+.paginacion:empty { display: none; }
 
 .vacio { text-align: center; color: var(--texto-suave); padding: 2rem 1rem; }
 
