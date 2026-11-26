@@ -9,6 +9,7 @@ pub mod config;
 pub mod db;
 pub mod importar;
 pub mod logging;
+pub mod movimientos;
 pub mod paths;
 pub mod reglas;
 pub mod texto;

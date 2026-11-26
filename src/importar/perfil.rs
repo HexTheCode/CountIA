@@ -127,3 +127,35 @@ impl Perfil {
         }
     }
 }
+
+/// Perfiles activos de la BD. Un perfil con JSON no válido se descarta con un aviso en el log.
+pub fn cargar(conn: &rusqlite::Connection) -> anyhow::Result<Vec<Perfil>> {
+    let mut st =
+        conn.prepare("SELECT id, nombre, formato, config FROM perfiles_banco WHERE activo = 1")?;
+    let filas = st
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut v = Vec::new();
+    for (id, nombre, formato, config) in filas {
+        match serde_json::from_str::<ConfigPerfil>(&config) {
+            Ok(config) => v.push(Perfil {
+                id,
+                nombre,
+                formato: FormatoPerfil::desde_texto(&formato),
+                config,
+            }),
+            Err(e) => tracing::warn!("perfil «{nombre}» descartado: configuración no válida: {e}"),
+        }
+    }
+    if v.is_empty() {
+        v.push(Perfil::generico());
+    }
+    Ok(v)
+}

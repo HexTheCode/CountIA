@@ -8,8 +8,14 @@ use rust_embed::Embed;
 #[folder = "web/"]
 struct Web;
 
+/// Icono de la aplicación (el mismo que se embebe en el `.exe`).
+pub const ICONO_ICO: &[u8] = include_bytes!("../../assets/countia.ico");
+
 pub async fn servir(uri: Uri) -> Response {
     let ruta = uri.path().trim_start_matches('/');
+    if ruta == "favicon.ico" {
+        return ([(header::CONTENT_TYPE, "image/x-icon")], ICONO_ICO).into_response();
+    }
     let ruta = if ruta.is_empty() { "index.html" } else { ruta };
     match Web::get(ruta) {
         Some(f) => {

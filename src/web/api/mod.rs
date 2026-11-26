@@ -1,12 +1,41 @@
 //! Endpoints JSON bajo `/api`.
 
+pub mod catalogo;
+pub mod importar;
+pub mod movimientos;
+
 use super::Estado;
-use axum::routing::get;
+use axum::routing::{get, patch, post, put};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
 pub fn rutas() -> Router<Estado> {
-    Router::new().route("/salud", get(salud))
+    Router::new()
+        .route("/salud", get(salud))
+        .route("/importar/previsualizar", post(importar::previsualizar))
+        .route("/importar/confirmar", post(importar::confirmar))
+        .route("/importaciones", get(importar::historial))
+        .route("/importaciones/{id}/errores", get(importar::errores))
+        .route("/movimientos", get(movimientos::listar))
+        .route("/movimientos/{id}", patch(movimientos::modificar))
+        .route(
+            "/categorias",
+            get(catalogo::listar_categorias).post(catalogo::crear_categoria),
+        )
+        .route(
+            "/categorias/{id}",
+            put(catalogo::actualizar_categoria).delete(catalogo::borrar_categoria),
+        )
+        .route(
+            "/reglas",
+            get(catalogo::listar_reglas).post(catalogo::crear_regla),
+        )
+        .route(
+            "/reglas/{id}",
+            put(catalogo::actualizar_regla).delete(catalogo::borrar_regla),
+        )
+        .route("/reglas/reaplicar", post(catalogo::reaplicar))
+        .route("/reglas/probar", post(catalogo::probar))
 }
 
 async fn salud() -> Json<Value> {

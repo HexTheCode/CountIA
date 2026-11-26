@@ -4,9 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CountIA</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-  <h1>CountIA</h1>
-  <p>En construcción.</p>
+  <header class="cabecera">
+    <a class="marca" href="#movimientos">
+      <img src="/favicon.ico" alt="" width="36" height="36">
+      <span>CountIA</span>
+    </a>
+    <nav id="menu" aria-label="Secciones">
+      <a href="#movimientos" data-vista="movimientos">Movimientos</a>
+      <a href="#importar" data-vista="importar">Importar extracto</a>
+      <a href="#resumen" data-vista="resumen">Resumen</a>
+      <a href="#reglas" data-vista="reglas">Reglas y categorías</a>
+      <a href="#ajustes" data-vista="ajustes">Copias y ajustes</a>
+    </nav>
+  </header>
+  <main id="contenido" tabindex="-1"></main>
+  <div id="avisos" aria-live="polite"></div>
+  <noscript><p class="aviso-error">CountIA necesita JavaScript activado en el navegador.</p></noscript>
+  <script src="/app.js"></script>
+  <script src="/vistas/movimientos.js"></script>
+  <script src="/vistas/importar.js"></script>
+  <script src="/vistas/reglas.js"></script>
 </body>
 </html>

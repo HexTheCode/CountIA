@@ -11,9 +11,10 @@ use crate::paths::Rutas;
 use anyhow::{Context, Result, bail};
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
+use std::collections::HashMap;
 use std::future::Future;
 use std::net::{Ipv4Addr, SocketAddr};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use tokio::net::TcpListener;
 
 /// Tamaño máximo de petición (los extractos bancarios ocupan muy poco).
@@ -27,6 +28,8 @@ pub struct Estado {
     pub config: Arc<RwLock<Config>>,
     /// Puerto en el que realmente se escucha (para validar la cabecera `Host`).
     pub puerto: u16,
+    /// Importaciones analizadas pendientes de confirmar, por token.
+    pub pendientes: Arc<Mutex<HashMap<String, api::importar::Pendiente>>>,
 }
 
 impl Estado {
@@ -36,6 +39,7 @@ impl Estado {
             rutas: Arc::new(rutas),
             config: Arc::new(RwLock::new(config)),
             puerto,
+            pendientes: Arc::default(),
         }
     }
 }
