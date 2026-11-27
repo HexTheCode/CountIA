@@ -62,14 +62,28 @@ impl Estado {
     }
 }
 
-pub fn router(estado: Estado) -> Router {
+fn rutas() -> Router<Estado> {
     Router::new()
         .nest("/api", api::rutas())
         .fallback(estaticos::servir)
+        .layer(axum::middleware::from_fn(seguridad::cabeceras))
+}
+
+/// Router del servidor HTTP (modo navegador), con el filtro de `Host` y `X-CountIA`.
+pub fn router(estado: Estado) -> Router {
+    rutas()
         .layer(axum::middleware::from_fn_with_state(
             estado.clone(),
             seguridad::filtro,
         ))
+        .layer(DefaultBodyLimit::max(LIMITE_CUERPO))
+        .with_state(estado)
+}
+
+/// Router de la ventana de escritorio: le llegan las peticiones por el protocolo propio, sin red,
+/// así que no hace falta el filtro de `Host` ni de `X-CountIA` (ver `escritorio::protocolo`).
+pub fn router_interno(estado: Estado) -> Router {
+    rutas()
         .layer(DefaultBodyLimit::max(LIMITE_CUERPO))
         .with_state(estado)
 }

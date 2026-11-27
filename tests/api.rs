@@ -1,13 +1,109 @@
 //! Tests de integración de la API (sin abrir puertos: se usa el router directamente).
+//!
+//! Los flujos se prueban por los dos caminos: el servidor HTTP (modo navegador) y el protocolo
+//! propio de la ventana de escritorio (ver `comun::Camino`).
 
 mod comun;
 
 use axum::http::{Method, StatusCode};
-use comun::Cliente;
+use comun::{Camino, Cliente};
 
+/// Genera, para cada función `async fn f(c: Cliente)`, un test `http::f` y otro `ventana::f`.
+macro_rules! en_los_dos_caminos {
+    ($($nombre:ident),* $(,)?) => {
+        mod http {
+            $(#[tokio::test]
+            async fn $nombre() {
+                super::$nombre(super::Cliente::por(super::Camino::Http)).await
+            })*
+        }
+        mod ventana {
+            $(#[tokio::test]
+            async fn $nombre() {
+                super::$nombre(super::Cliente::por(super::Camino::Ventana)).await
+            })*
+        }
+    };
+}
+
+en_los_dos_caminos!(
+    salud_y_estaticos,
+    flujo_de_importacion,
+    filtros_paginacion_y_totales,
+    reclasificar_y_reglas,
+    resumen_y_exportacion,
+    ajustes_copias_y_perfiles,
+    importar_excel_de_kutxabank,
+    cabeceras_de_seguridad,
+    limite_de_tamano,
+);
+
+async fn cabeceras_de_seguridad(c: Cliente) {
+    for uri in ["/", "/api/salud", "/api/no-existe"] {
+        let req = axum::http::Request::builder()
+            .uri(uri)
+            .header(axum::http::header::HOST, comun::HOST)
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let resp = c.enviar_completa(req).await;
+        let h = resp.headers();
+        let csp = h["content-security-policy"].to_str().unwrap();
+        assert!(csp.contains("default-src 'self'"), "{uri}: {csp}");
+        assert_eq!(h["x-content-type-options"], "nosniff", "{uri}");
+        assert_eq!(h["x-frame-options"], "DENY", "{uri}");
+    }
+}
+
+/// Un fichero de más de `LIMITE_CUERPO` se rechaza con un mensaje, sin llegar a analizarse.
+async fn limite_de_tamano(c: Cliente) {
+    let grande = vec![b'x'; countia::web::LIMITE_CUERPO + 1];
+    let (st, v) = c
+        .subir("/api/importar/previsualizar", "enorme.csv", &grande)
+        .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST, "{v}");
+    assert!(
+        v["error"].as_str().unwrap().contains("Error al recibir"),
+        "{v}"
+    );
+
+    // Por debajo del límite llega entero al analizador. Con la firma de un `.xlsx` (zip) sin nada
+    // detrás, lo descarta enseguida.
+    let mut justo = vec![0u8; 24 * 1024 * 1024];
+    justo[..4].copy_from_slice(b"PK\x03\x04");
+    let (st, v) = c
+        .subir("/api/importar/previsualizar", "grande.xlsx", &justo)
+        .await;
+    assert_ne!(st, StatusCode::OK);
+    assert!(
+        !v["error"].as_str().unwrap().contains("Error al recibir"),
+        "{v}"
+    );
+}
+
+/// La ventana no usa la red: no hace falta `Host` ni `X-CountIA` (sí en HTTP, ver
+/// `seguridad_host_y_csrf`).
 #[tokio::test]
-async fn salud_y_estaticos() {
-    let c = Cliente::nuevo();
+async fn ventana_sin_host_ni_csrf() {
+    let c = Cliente::por(Camino::Ventana);
+    let req = axum::http::Request::builder()
+        .method(Method::POST)
+        .uri("/api/categorias")
+        .header(axum::http::header::CONTENT_TYPE, "application/json")
+        .body(axum::body::Body::from(r#"{"nombre":"Gasóleo"}"#))
+        .unwrap();
+    let (st, cuerpo) = c.enviar(req).await;
+    assert_eq!(st, StatusCode::OK, "{}", String::from_utf8_lossy(&cuerpo));
+    let (_, lista) = c.get_json("/api/categorias").await;
+    assert!(
+        lista
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["nombre"] == "Gasóleo")
+    );
+}
+
+async fn salud_y_estaticos(c: Cliente) {
     let (st, v) = c.get_json("/api/salud").await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(v["app"], "CountIA");
@@ -54,9 +150,7 @@ async fn importar(c: &Cliente, nombre: &str) -> serde_json::Value {
     r
 }
 
-#[tokio::test]
-async fn flujo_de_importacion() {
-    let c = Cliente::nuevo();
+async fn flujo_de_importacion(c: Cliente) {
     let (st, prev) = c
         .subir(
             "/api/importar/previsualizar",
@@ -130,9 +224,7 @@ async fn flujo_de_importacion() {
     assert!(r["error"].as_str().unwrap().contains("No se ha encontrado"));
 }
 
-#[tokio::test]
-async fn filtros_paginacion_y_totales() {
-    let c = Cliente::nuevo();
+async fn filtros_paginacion_y_totales(c: Cliente) {
     importar(&c, "generico_utf8.csv").await;
 
     let (_, p) = c.get_json("/api/movimientos?tam=5").await;
@@ -173,9 +265,7 @@ async fn filtros_paginacion_y_totales() {
     assert_eq!(st, StatusCode::BAD_REQUEST);
 }
 
-#[tokio::test]
-async fn reclasificar_y_reglas() {
-    let c = Cliente::nuevo();
+async fn reclasificar_y_reglas(c: Cliente) {
     importar(&c, "generico_utf8.csv").await;
     let (_, p) = c.get_json("/api/movimientos?q=REINTEGRO").await;
     let id = p["filas"][0]["id"].as_i64().unwrap();
@@ -268,9 +358,7 @@ async fn reclasificar_y_reglas() {
     assert_eq!(st, StatusCode::NO_CONTENT);
 }
 
-#[tokio::test]
-async fn resumen_y_exportacion() {
-    let c = Cliente::nuevo();
+async fn resumen_y_exportacion(c: Cliente) {
     importar(&c, "generico_utf8.csv").await;
     importar(&c, "con_errores.csv").await;
 
@@ -320,9 +408,7 @@ async fn resumen_y_exportacion() {
     assert_eq!(lineas.len(), 3);
 }
 
-#[tokio::test]
-async fn ajustes_copias_y_perfiles() {
-    let c = Cliente::nuevo();
+async fn ajustes_copias_y_perfiles(c: Cliente) {
     let (_, a) = c.get_json("/api/ajustes").await;
     assert_eq!(a["puerto"], 8787);
     assert_eq!(a["reinicio_pendiente"], false);
@@ -416,9 +502,7 @@ async fn http2_sin_cabecera_host_usa_authority() {
     assert_eq!(st, StatusCode::FORBIDDEN);
 }
 
-#[tokio::test]
-async fn importar_excel_de_kutxabank() {
-    let c = Cliente::nuevo();
+async fn importar_excel_de_kutxabank(c: Cliente) {
     let (st, prev) = c
         .subir(
             "/api/importar/previsualizar",

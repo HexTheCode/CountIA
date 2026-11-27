@@ -96,6 +96,19 @@ fn router(app: AppHandle) -> Router {
             }),
         )
         .layer(axum::extract::DefaultBodyLimit::max(25 * 1024 * 1024))
+        .layer(axum::middleware::map_response(
+            |mut r: Response| async move {
+                // La misma CSP que CountIA (src/web/seguridad.rs).
+                r.headers_mut().insert(
+                    header::CONTENT_SECURITY_POLICY,
+                    axum::http::HeaderValue::from_static(
+                        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
+                 img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
+                    ),
+                );
+                r
+            },
+        ))
         .with_state(app)
 }
 

@@ -6,6 +6,9 @@
 //!   `localhost:<puerto>`.
 //! - **CSRF**: las peticiones que modifican datos deben llevar la cabecera `X-CountIA`, que una
 //!   web externa no puede añadir sin pasar un preflight CORS (que no concedemos).
+//!
+//! La ventana de escritorio no usa la red (protocolo propio, ver `escritorio::protocolo`), así que
+//! su router solo lleva las [`cabeceras`] de seguridad, no el [`filtro`].
 
 use super::Estado;
 use axum::extract::{Request, State};
@@ -15,6 +18,7 @@ use axum::response::{IntoResponse, Response};
 
 pub const CABECERA_CSRF: &str = "x-countia";
 
+/// Rechaza las peticiones con un `Host` ajeno o sin la cabecera `X-CountIA` (solo para HTTP).
 pub async fn filtro(State(estado): State<Estado>, req: Request, next: Next) -> Response {
     // En HTTP/2 (HTTPS) no hay cabecera Host: el destino viaja en `:authority` (la URI).
     let host_ok = req
@@ -30,7 +34,11 @@ pub async fn filtro(State(estado): State<Estado>, req: Request, next: Next) -> R
     if !lectura && !req.headers().contains_key(CABECERA_CSRF) {
         return (StatusCode::FORBIDDEN, "Falta la cabecera X-CountIA").into_response();
     }
+    next.run(req).await
+}
 
+/// Cabeceras de seguridad en todas las respuestas (HTTP y ventana de escritorio).
+pub async fn cabeceras(req: Request, next: Next) -> Response {
     let mut resp = next.run(req).await;
     let h = resp.headers_mut();
     h.insert(

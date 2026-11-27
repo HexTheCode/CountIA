@@ -162,6 +162,13 @@ Un proyecto mínimo en el scratchpad para despejar los riesgos antes de comprome
 
 **Hecho cuando**: `cargo test` prueba la API por los dos caminos y nada cambia para el usuario.
 
+**Hecho (2026-11-27).** `tests/api.rs` ejecuta los 7 flujos por HTTP y por el puente (`http::…` y
+`ventana::…`, con la dirección `countia://localhost/…` y sin `Host`), más las cabeceras de
+seguridad, el límite de 25 MB y que la ventana no exige `Host` ni `X-CountIA`. `tests/js/` comprueba
+con `node --test` que `api()` nunca envía un `FormData` ni un `Blob`. En el prototipo, la CSP de
+CountIA (`'self'`) funciona en el protocolo propio de WebKitGTK; en WebView2 se comprobará en la
+fase 2.
+
 ### Fase 2 — Ventana y ciclo de vida
 
 - Dependencias: `tauri` (sin `tray-icon` ni `devtools` en release), `tauri-build`,
@@ -277,7 +284,7 @@ las capturas del README están regeneradas.
 | Windows 10 sin runtime de WebView2. | Fallback automático al modo navegador con aviso y enlace de descarga. |
 | WebView2 no funciona en wine: menos pruebas automáticas de la interfaz. | Tests de API por el puente (fase 1); pruebas de interfaz en Windows real o máquina virtual. Los tests de CountIA sí pasan en wine con `msvc`. |
 | ~~Cuerpos `multipart` grandes por el protocolo propio.~~ | Resuelto en la fase 0: hasta 24 MB enviando bytes; `FormData` directo cuelga WebKitGTK. |
-| Los cuelgues de WebKitGTK con cuerpos `Blob` reaparecen en otro sitio. | Todas las peticiones pasan por `api()`; un test de JS comprueba que nunca se envía un `FormData`/`Blob`. |
+| Los cuelgues de WebKitGTK con cuerpos `Blob` reaparecen en otro sitio. | Todas las peticiones pasan por `api()`; `tests/js/api.test.mjs` comprueba que nunca se envía un `FormData`/`Blob`. |
 | La pestaña de 0.2.x se queda esperando tras actualizar. | HTTP temporal tras `--tras-actualizar` (fase 5). |
 | El antivirus desconfía de un `.exe` nuevo que crea un webview. | Mismo nombre, ruta e icono; se prueba en Windows Defender en la fase 5. |
 

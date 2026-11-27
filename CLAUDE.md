@@ -17,6 +17,7 @@ python3 scripts/generar-icono.py              # regenerar el icono provisional (
 python3 scripts/generar-fixtures-excel.py /tmp/fx   # hojas de cálculo ficticias de tests/fixtures (ver el script)
 scripts/generar-capturas.sh                   # capturas del README (docs/capturas/) con datos ficticios; firefox + node 22+ + Pillow
 for f in web/app.js web/grafico.js web/vistas/*.js; do node --check "$f"; done   # sintaxis del JS
+node --test tests/js/                         # tests del núcleo del frontend (api()), sin navegador
 
 # Windows (compilación cruzada con mingw-w64; .cargo/config.toml pone el linker y wine como runner)
 cargo build --target x86_64-pc-windows-gnu
@@ -60,7 +61,8 @@ Biblioteca (`src/lib.rs`) más un binario fino (`src/main.rs`), para que `tests/
 | `actualizar.rs` | Actualización automática desde GitHub Releases: `ultima.json` (versión, sha256, firma, notas), firma ed25519 sobre `mensaje_firmado(versión, sha256)` verificada con `ring` y la clave `CLAVE_PUBLICA`; la URL del `.exe` se construye a partir de la versión. `sustituir_exe` renombra el `.exe` en marcha a `.viejo` y pone el nuevo; `relanzar` arranca el nuevo con `--tras-actualizar` (espera al bloqueo, no abre otra pestaña y borra `.viejo`). Una firma no válida deja esa versión como rechazada. HTTP con `ureq` (rustls + ring). |
 | `plataforma/` | Funciones del sistema operativo. `mod.rs` es la parte portable (rutas, comparación de rutas) y `windows.rs` instala (copia el `.exe` a `%LOCALAPPDATA%\Programs\CountIA`, accesos directos en el menú Inicio y el escritorio con `mslnk`), activa el arranque automático (`HKCU\…\Run`, con `winreg`) y muestra avisos con `MessageBox`. Fuera de Windows no hay instalación y los avisos van a la consola. |
 | `bandeja.rs` | Solo Windows. Icono de la bandeja (`tray-icon`) en el hilo principal con su bucle de mensajes; el servidor corre en otro hilo. Menú: abrir, carpeta de datos, salir (apagado ordenado). |
-| `web/` | Router axum. `api/actualizacion.rs`: estado, comprobación (diaria en segundo plano y manual) e instalación; el apagado tras instalar usa `Estado::apagado`. `seguridad.rs` valida `Host`/`:authority` (anti DNS rebinding) y exige la cabecera `X-CountIA` en peticiones que no sean GET (anti CSRF). `tls.rs` sirve HTTPS con un certificado autofirmado (rcgen + rustls/ring). `api/` contiene los endpoints JSON. `estaticos.rs` sirve `web/` y el favicon. |
+| `escritorio/` | Aplicación de escritorio con Tauri 2 (en curso en la rama `dev`, ver `docs/plan-tauri.md`). `protocolo.rs` pasa las peticiones de la ventana (`countia://localhost/`; en Windows `http://countia.localhost/`) a `web::router_interno` en memoria, sin red; usa tipos de `http`, no de Tauri, para probarse sin ventana. |
+| `web/` | Router axum: `router` (HTTP, con `seguridad::filtro`) y `router_interno` (ventana, solo con `seguridad::cabeceras`). `api/actualizacion.rs`: estado, comprobación (diaria en segundo plano y manual) e instalación; el apagado tras instalar usa `Estado::apagado`. `seguridad.rs` valida `Host`/`:authority` (anti DNS rebinding) y exige la cabecera `X-CountIA` en peticiones que no sean GET (anti CSRF). `tls.rs` sirve HTTPS con un certificado autofirmado (rcgen + rustls/ring). `api/` contiene los endpoints JSON. `estaticos.rs` sirve `web/` y el favicon. |
 
 `build.rs` incrusta en el `.exe` de Windows el icono (`assets/countia.ico`, id 1, que también usa la bandeja),
 la información de versión y el manifiesto (Windows 10, DPI, controles comunes v6). Mira el SO de destino
@@ -70,7 +72,9 @@ es el manual del usuario final; `build-windows.sh` lo convierte a UTF-8 con BOM 
 
 Frontend (`web/`): JS vanilla sin build ni CDN. `app.js` es el núcleo (función `h()` para crear DOM, `api()`,
 formato de euros/fechas, atajos de periodo, enrutado por hash). Cada pantalla está en `web/vistas/*.js` y se
-registra con `CountIA.registrarVista`. `grafico.js` dibuja SVG a mano.
+registra con `CountIA.registrarVista`. `grafico.js` dibuja SVG a mano. Todas las peticiones pasan por `api()`,
+que envía los `FormData` ya convertidos a bytes: WebKitGTK se cuelga si el cuerpo de una petición a un
+protocolo propio es un `FormData` o un `Blob`.
 
 ### Deduplicación
 

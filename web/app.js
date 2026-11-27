@@ -35,7 +35,13 @@ const CountIA = (() => {
   async function api(metodo, url, cuerpo) {
     const opciones = { method: metodo, headers: { 'X-CountIA': '1' } };
     if (cuerpo instanceof FormData) {
-      opciones.body = cuerpo;
+      // Se envía ya convertido a bytes (el mismo multipart/form-data): en la ventana de escritorio,
+      // WebKitGTK se cuelga si el cuerpo de una petición es un FormData o un Blob.
+      const multipart = new Response(cuerpo);
+      opciones.headers['Content-Type'] = multipart.headers.get('Content-Type');
+      opciones.body = await multipart.arrayBuffer();
+    } else if (cuerpo instanceof Blob) {
+      throw new Error('api(): los ficheros se envían dentro de un FormData');
     } else if (cuerpo !== undefined) {
       opciones.headers['Content-Type'] = 'application/json';
       opciones.body = JSON.stringify(cuerpo);

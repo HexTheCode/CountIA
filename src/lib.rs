@@ -11,6 +11,7 @@ pub mod categorias;
 pub mod config;
 pub mod copias;
 pub mod db;
+pub mod escritorio;
 pub mod importar;
 pub mod logging;
 pub mod movimientos;
