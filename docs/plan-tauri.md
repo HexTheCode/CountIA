@@ -87,8 +87,13 @@ durante la actualización (la ventana se cierra y se abre la nueva, en vez de re
 ### 4. Distribución: el `.exe` portable de siempre
 
 Nada de instalador NSIS/MSI: se compila con `cargo build` (Tauri no exige `cargo tauri build`) y se
-sigue usando `--install`. El cargador de WebView2 va enlazado estáticamente en el `.exe`, así que
-sigue siendo un único fichero. Se espera que crezca unos 3-5 MB.
+sigue usando `--install`.
+
+**El destino de Windows pasa de `x86_64-pc-windows-gnu` a `x86_64-pc-windows-msvc`**, compilado desde
+Linux con `cargo-xwin` (fase 0): con `gnu`, `webview2-com-sys` enlaza con `WebView2Loader.dll`, que
+tendría que ir junto al `.exe` (sin ella el programa no llega ni a arrancar); con `msvc` el cargador
+y el runtime de C (`static_vcruntime` de `tauri-build`) van dentro y sigue siendo **un único `.exe`**
+que solo usa DLLs de Windows 10. La prueba de concepto ocupa 8,4 MB; CountIA 0.2.1, 11 MB.
 
 ### 5. Cierre de ventana, instancia única y bandeja (decidido el 2026-11-27)
 
@@ -149,6 +154,11 @@ Un proyecto mínimo en el scratchpad para despejar los riesgos antes de comprome
   router con `oneshot` dentro del runtime de tokio y devuelve la respuesta. Sin Tauri en sus tipos
   públicos (funciones `http::Request` → `http::Response`) para poder probarlo sin ventana.
 - Tests: los mismos casos de `tests/api.rs` (importar, listar, exportar CSV) por el puente.
+- `api()` en `app.js` serializa el `FormData` a bytes antes de enviarlo
+  (`new Response(fd)` → `arrayBuffer()` + su `Content-Type`). WebKitGTK se cuelga (segfault) si el
+  cuerpo de una petición a un protocolo propio es un `FormData`, `File` o `Blob` (fase 0); como
+  `ArrayBuffer` funciona hasta 24 MB y el backend (`Multipart` de axum) no cambia. En el navegador
+  también funciona, así que no depende del modo.
 
 **Hecho cuando**: `cargo test` prueba la API por los dos caminos y nada cambia para el usuario.
 
@@ -160,7 +170,11 @@ Un proyecto mínimo en el scratchpad para despejar los riesgos antes de comprome
 - `tauri.conf.json` (identificador `com.hexthecode.countia`, `withGlobalTauri: false`, sin
   `bundle`), `capabilities/` mínimo e icono desde `assets/countia.ico`.
 - `build.rs`: `tauri-build` pasa a incrustar el icono, la versión y el manifiesto (conservando
-  PerMonitorV2 y controles comunes v6). Sigue mirando `CARGO_CFG_TARGET_OS`. Se quita `winresource`.
+  PerMonitorV2 y controles comunes v6) y enlaza estáticamente el runtime de C. Sigue mirando
+  `CARGO_CFG_TARGET_OS`. Se quita `winresource`.
+- Destino `x86_64-pc-windows-msvc` con `cargo xwin` en `.cargo/config.toml` (runner `wine`),
+  `scripts/build-windows.sh`, `scripts/publicar.sh` y `CLAUDE.md`. El control de DLLs de
+  `build-windows.sh` debe fallar si aparece `VCRUNTIME140.dll` o `WebView2Loader.dll`.
 - `src/escritorio/mod.rs`: crea la app Tauri en el hilo principal (Windows y Linux), con el runtime
   de tokio del servidor; ventana de 1280×860, mínimo 1024×700, título «CountIA».
   `dragDropEnabled: false` para que funcione el arrastrar y soltar HTML de «Importar extracto».
@@ -221,7 +235,8 @@ las capturas del README están regeneradas.
 
 ### Fase 5 — Windows, transición desde 0.2.x y publicación
 
-- `scripts/build-windows.sh` y `scripts/publicar.sh` con Tauri (mismo zip y mismo `ultima.json`).
+- `scripts/build-windows.sh` y `scripts/publicar.sh` con Tauri y `msvc` (mismo zip y mismo
+  `ultima.json`).
 - **Paso de 0.2.x a 0.3.0** con el actualizador: la versión 0.2.x descarga el `.exe` nuevo, lo
   sustituye y lo arranca con `--tras-actualizar`, mientras su pestaña del navegador sondea
   `/api/salud` por HTTP. Para que esa pestaña no se quede colgada, tras `--tras-actualizar` la
@@ -258,10 +273,11 @@ las capturas del README están regeneradas.
 
 | Riesgo | Mitigación |
 |---|---|
-| Tauri no compila bien para `windows-gnu` desde Linux. | Fase 0. Plan B: destino `msvc` con `cargo-xwin` (descarga el SDK de Microsoft). |
+| ~~Tauri no compila bien para `windows-gnu` desde Linux.~~ | Resuelto en la fase 0: destino `msvc` con `cargo-xwin`. |
 | Windows 10 sin runtime de WebView2. | Fallback automático al modo navegador con aviso y enlace de descarga. |
-| WebView2 no funciona en wine: menos pruebas automáticas de la interfaz. | Tests de API por el puente (fase 1); pruebas de interfaz en Windows real o máquina virtual. |
-| Cuerpos `multipart` grandes por el protocolo propio. | Se comprueba en la fase 0; los extractos ocupan muy poco (límite actual 25 MB). |
+| WebView2 no funciona en wine: menos pruebas automáticas de la interfaz. | Tests de API por el puente (fase 1); pruebas de interfaz en Windows real o máquina virtual. Los tests de CountIA sí pasan en wine con `msvc`. |
+| ~~Cuerpos `multipart` grandes por el protocolo propio.~~ | Resuelto en la fase 0: hasta 24 MB enviando bytes; `FormData` directo cuelga WebKitGTK. |
+| Los cuelgues de WebKitGTK con cuerpos `Blob` reaparecen en otro sitio. | Todas las peticiones pasan por `api()`; un test de JS comprueba que nunca se envía un `FormData`/`Blob`. |
 | La pestaña de 0.2.x se queda esperando tras actualizar. | HTTP temporal tras `--tras-actualizar` (fase 5). |
 | El antivirus desconfía de un `.exe` nuevo que crea un webview. | Mismo nombre, ruta e icono; se prueba en Windows Defender en la fase 5. |
 
@@ -279,6 +295,37 @@ las capturas del README están regeneradas.
 3. **Fase 4**: todas las mejoras, tal como están descritas.
 4. **El modo navegador se ofrece** en «Copias y ajustes».
 
-## Resultados de la fase 0
+## Resultados de la fase 0 (2026-11-27)
 
-*(Se rellena al terminar la prueba de concepto.)*
+Prueba de concepto en `prototipos/fase0-tauri/`: Tauri 2.x (wry 0.57, `tauri-runtime-wry` 2.12),
+ventana con el protocolo `countia` servido por un router axum 0.8 en memoria, y una página que se
+prueba sola y escribe `resultado-spike.txt` junto al ejecutable.
+
+| Comprobación | Resultado |
+|---|---|
+| Compila para Linux (webkit2gtk-4.1 2.54) | **Sí.** |
+| GET, POST JSON con tildes, error 400 `{"error"}`, cabeceras `Content-Disposition` por el protocolo propio (Linux) | **Sí.** |
+| Subida de ficheros (Linux) | **Sí como bytes** (`ArrayBuffer`, multipart en `Uint8Array` o `FormData` serializado con `new Response(fd)`): 10 KB, 5 MB y 24 MB, 0,4-0,6 s. **No con `FormData`, `File` o `Blob` como cuerpo: segfault dentro de WebKitGTK** (`webkit_uri_scheme_request_get_http_body`). Ver fase 1. |
+| `window.__TAURI_INTERNALS__` en una página del protocolo propio | Existe (Tauri lo inyecta siempre); sin capacidades asignadas no puede llamar a nada. |
+| Compila para `x86_64-pc-windows-gnu` | Sí, pero **depende de `WebView2Loader.dll`** y sin ella no arranca (ni mensaje). **Descartado.** |
+| Compila para `x86_64-pc-windows-msvc` con `cargo-xwin` 0.24 | **Sí: un único `.exe` de 8,4 MB**, solo con DLLs de Windows 10 (ni `WebView2Loader.dll` ni `VCRUNTIME140.dll`). |
+| CountIA 0.2.1 actual con `msvc` | Compila (12 MB) y **los 70 tests pasan en wine**. Sin `tauri-build` depende de `VCRUNTIME140.dll`: se resuelve en la fase 2. |
+| Sin runtime de WebView2 (wine) | Crear la ventana devuelve `Err("Could not find the webview runtime, make sure it is installed")`: **se puede capturar** y pasar al modo navegador. |
+| Ventana con WebView2 en **Windows 10 real** | **Pendiente**: `dist/prueba-tauri/CountIA-prueba-tauri.exe` (ver abajo). |
+
+Requisitos nuevos en Linux: `rustup target add x86_64-pc-windows-msvc`, `cargo install --locked
+cargo-xwin`, `clang`, `lld` y `llvm` (ya instalados), y `XWIN_ACCEPT_LICENSE=1` (el usuario aceptó la
+licencia de Microsoft del CRT y el SDK el 2026-11-27; se descargan en `~/.cache/cargo-xwin`).
+
+### Prueba pendiente en Windows 10
+
+1. Copiar `dist/prueba-tauri/CountIA-prueba-tauri.exe` a un Windows 10 (por ejemplo, al escritorio) y
+   abrirlo con doble clic. Windows SmartScreen puede avisar: «Más información» → «Ejecutar de todas
+   formas».
+2. Se abre una ventana que prueba sola las peticiones; al final dice «Terminado: todo correcto» o
+   cuántos fallos hay. Los casos `blob` y `formdata` pueden fallar o colgarse: es lo que se quiere
+   averiguar (en Linux cuelgan WebKitGTK); lo importante son los demás.
+3. Traer el fichero `resultado-spike.txt` que aparece junto al `.exe`.
+
+**Decisión**: seguir adelante. La fase 2 queda condicionada a que la prueba en Windows 10 real dé
+bien GET/POST y la subida como bytes; la fase 1 no depende de ello.
