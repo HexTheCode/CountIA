@@ -96,18 +96,20 @@ describir su formato (separador, columnas, formato de fecha…) sin tocar el pro
 
 ## Desarrollo
 
-CountIA está escrito en **Rust** (axum, SQLite con rusqlite) con un frontend en **JavaScript sin
-dependencias** (sin build ni CDN). Se desarrolla en Linux y se compila para Windows desde Linux.
+CountIA está escrito en **Rust** (axum, SQLite con rusqlite, ventana con Tauri 2) con un frontend en
+**JavaScript sin dependencias** (sin build ni CDN). Se desarrolla en Linux y se compila para Windows
+desde Linux.
 
 ```bash
-cargo build                                    # compilar
+cargo build                                    # compilar (en Linux necesita webkit2gtk-4.1)
 cargo test                                     # tests
 cargo clippy --all-targets -- -D warnings      # lint
 COUNTIA_DATA_DIR=dev-data cargo run            # arrancar con una carpeta de datos de pruebas
+COUNTIA_DATA_DIR=dev-data cargo run -- --navegador   # lo mismo, en el navegador en vez de en la ventana
 ```
 
 En modo debug, la web se lee de `web/` en cada petición: los cambios del frontend se ven al recargar
-el navegador, sin recompilar.
+la página, sin recompilar.
 
 Las capturas de este README (`docs/capturas/`) se rehacen con `scripts/generar-capturas.sh`, que
 arranca CountIA con un extracto ficticio en una carpeta temporal y las toma con Firefox headless
@@ -115,13 +117,16 @@ arranca CountIA con un extracto ficticio en una carpeta temporal y las toma con 
 
 ### Compilar para Windows desde Linux
 
-Requisitos (en Arch Linux): `rustup` con el destino `x86_64-pc-windows-gnu`, `mingw-w64-gcc`, `zip` y,
-para probar, `wine`.
+Requisitos (en Arch Linux): `rustup` con el destino `x86_64-pc-windows-msvc`,
+[`cargo-xwin`](https://github.com/rust-cross/cargo-xwin), `clang`, `lld`, `llvm`, `zip` y, para
+probar, `wine`. La primera vez, `cargo-xwin` descarga el CRT y el SDK de Windows: hay que aceptar la
+licencia de Microsoft con `XWIN_ACCEPT_LICENSE=1`.
 
 ```bash
-rustup target add x86_64-pc-windows-gnu
-scripts/build-windows.sh                       # genera dist/CountIA-<versión>.zip
-cargo test --target x86_64-pc-windows-gnu      # ejecuta los tests en wine
+rustup target add x86_64-pc-windows-msvc
+cargo install --locked cargo-xwin
+XWIN_ACCEPT_LICENSE=1 scripts/build-windows.sh                # genera dist/CountIA-<versión>.zip
+cargo xwin test --target x86_64-pc-windows-msvc               # ejecuta los tests en wine
 ```
 
 ### Publicar una versión

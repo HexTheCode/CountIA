@@ -1,10 +1,10 @@
 //! Arranque de la aplicación: línea de comandos, instancia única, BD y servidor.
 
-use crate::config::Config;
+use crate::config::{Config, Modo};
 use crate::db::Db;
 use crate::paths::Rutas;
 use crate::web::{self, Estado};
-use crate::{NOMBRE_APP, VERSION, actualizar, copias, logging, plataforma};
+use crate::{NOMBRE_APP, VERSION, actualizar, copias, escritorio, logging, plataforma};
 use anyhow::{Context, Result, bail};
 use std::fs::File;
 use std::sync::Arc;
@@ -15,7 +15,9 @@ const AYUDA: &str = "\
 CountIA — contabilidad local
 
 Uso:
-  countia               Arranca la aplicación
+  countia               Arranca la aplicación en su ventana (o en el navegador, si así está
+                        en «Copias y ajustes»)
+  countia --navegador   Arranca la aplicación en el navegador esta vez
   countia --install     Instala CountIA en este usuario de Windows: lo copia a
                         %LOCALAPPDATA%\\Programs\\CountIA, crea accesos directos en el menú
                         Inicio y el escritorio y lo arranca al encender el ordenador
@@ -26,10 +28,20 @@ Uso:
 
 /// Punto de entrada. `args` no incluye el nombre del programa.
 pub fn ejecutar(args: Vec<String>) -> Result<()> {
+    let normal = Arranque::default();
     match args.first().map(String::as_str) {
-        None => arrancar(false).context("CountIA no ha podido arrancar"),
+        None => arrancar(normal).context("CountIA no ha podido arrancar"),
+        Some("--navegador") => arrancar(Arranque {
+            navegador: true,
+            ..normal
+        })
+        .context("CountIA no ha podido arrancar"),
         // Lo usa una actualización para arrancar la versión nueva (ver `actualizar::relanzar`).
-        Some("--tras-actualizar") => arrancar(true).context("CountIA no ha podido arrancar"),
+        Some("--tras-actualizar") => arrancar(Arranque {
+            tras_actualizar: true,
+            ..normal
+        })
+        .context("CountIA no ha podido arrancar"),
         Some("--install") => instalar(),
         Some("--uninstall") => desinstalar(),
         Some("--version" | "-V") => {
@@ -78,7 +90,7 @@ fn desinstalar() -> Result<()> {
     );
     if !d.programa_borrado {
         texto.push_str(&format!(
-            "\n\nPara terminar, cierra CountIA (icono junto al reloj → Salir) y borra la carpeta:\n{}",
+            "\n\nPara terminar, cierra CountIA y borra la carpeta:\n{}",
             d.carpeta.display()
         ));
     }
@@ -87,8 +99,15 @@ fn desinstalar() -> Result<()> {
     Ok(())
 }
 
-/// `tras_actualizar`: la versión anterior acaba de instalar esta y se está cerrando.
-fn arrancar(tras_actualizar: bool) -> Result<()> {
+#[derive(Debug, Clone, Copy, Default)]
+struct Arranque {
+    /// La versión anterior acaba de instalar esta y se está cerrando.
+    tras_actualizar: bool,
+    /// `--navegador`: modo navegador aunque la configuración diga ventana.
+    navegador: bool,
+}
+
+fn arrancar(op: Arranque) -> Result<()> {
     let rutas = Rutas::detectar()?;
     rutas.crear_carpetas()?;
     let _guard_logs = logging::iniciar(&rutas.logs)?;
@@ -97,31 +116,45 @@ fn arrancar(tras_actualizar: bool) -> Result<()> {
         rutas.datos.display()
     );
     // El error se registra aquí: al salir de esta función se cierra el fichero de logs.
-    let r = arrancar_con_logs(rutas, tras_actualizar);
+    let r = arrancar_con_logs(rutas, op);
     if let Err(e) = &r {
         tracing::error!("{e:#}");
     }
     r
 }
 
-fn arrancar_con_logs(rutas: Rutas, tras_actualizar: bool) -> Result<()> {
+fn arrancar_con_logs(rutas: Rutas, op: Arranque) -> Result<()> {
     let config = Config::cargar(&rutas.config);
+    let quiere_ventana = !op.navegador && config.modo == Modo::Ventana;
 
-    let bloqueo = if tras_actualizar {
+    // Normalmente la ventana se prepara antes del bloqueo: si ya hay otra CountIA con ventana, se
+    // pone al frente y este proceso termina ahí. Tras una actualización, después: la versión
+    // anterior aún tiene su ventana mientras se cierra.
+    let mut ventana = None;
+    if quiere_ventana && !op.tras_actualizar {
+        ventana = preparar_ventana();
+    }
+    let bloqueo = if op.tras_actualizar {
         esperar_instancia_unica(&rutas, Duration::from_secs(60))?
     } else {
         adquirir_instancia_unica(&rutas)?
     };
     let Some(_bloqueo) = bloqueo else {
-        if tras_actualizar {
+        if op.tras_actualizar {
             tracing::warn!("la versión anterior no se ha cerrado; esta no arranca");
         } else {
-            tracing::info!("ya hay otra instancia en marcha; se abre el navegador");
+            // Si la otra tuviera ventana, este proceso ya habría terminado al prepararla.
+            tracing::info!(
+                "ya hay otra instancia en marcha (en el navegador); se abre el navegador"
+            );
             abrir_navegador(&config.url());
         }
         return Ok(());
     };
-    if tras_actualizar {
+    if quiere_ventana && op.tras_actualizar {
+        ventana = preparar_ventana();
+    }
+    if op.tras_actualizar {
         tracing::info!("arrancando la versión recién instalada");
     }
     // Restos de una actualización anterior (el `.exe` antiguo ya no está en marcha).
@@ -147,75 +180,119 @@ fn arrancar_con_logs(rutas: Rutas, tras_actualizar: bool) -> Result<()> {
         .build()
         .context("creando el runtime de tokio")?;
 
+    let apagado = Arc::new(watch::channel(false).0);
+    let estado = Estado::ventana(db, rutas, config.clone()).con_apagado(apagado.clone());
+    tareas_en_segundo_plano(&rt, &estado);
+
+    // Tras una actualización en modo navegador, la página ya abierta se recarga sola: no se abre
+    // otra pestaña.
+    let mut abrir = config.abrir_navegador && !op.tras_actualizar;
+    if let Some(ventana) = ventana {
+        tracing::info!("modo ventana");
+        match ventana.ejecutar(&rt, estado.clone()) {
+            escritorio::Fin::Cerrada => {
+                rt.shutdown_timeout(Duration::from_secs(5));
+                tracing::info!("{NOMBRE_APP} cerrado");
+                return Ok(());
+            }
+            escritorio::Fin::SinVentana(e) => {
+                tracing::error!("{e:#}");
+                avisar_sin_ventana();
+                // No había ninguna pestaña abierta.
+                abrir = config.abrir_navegador;
+            }
+        }
+    }
+
+    tracing::info!("modo navegador");
     // El puerto se abre aquí para que un puerto ocupado se avise antes de mostrar la bandeja.
     let listener = rt.block_on(web::escuchar(config.puerto))?;
-    let apagado = Arc::new(watch::channel(false).0);
-    // Tras una actualización, la página ya abierta se recarga sola: no se abre otra pestaña.
-    let abrir = config.abrir_navegador && !tras_actualizar;
+    let estado = estado.en_navegador(listener.local_addr()?.port());
+    #[cfg(windows)]
+    let (url, carpeta) = (config.url(), estado.rutas.datos.clone());
+    let servidor = servir(listener, estado, config, abrir);
 
     #[cfg(windows)]
-    {
-        let (url, carpeta) = (config.url(), rutas.datos.clone());
-        let servidor = servir(listener, db, rutas, config, abrir, apagado.clone());
-        crate::bandeja::ejecutar(rt, url, carpeta, apagado, servidor)?;
-    }
+    crate::bandeja::ejecutar(rt, url, carpeta, apagado, servidor)?;
     #[cfg(not(windows))]
-    rt.block_on(async move {
-        let ctrl_c = apagado.clone();
-        tokio::spawn(async move {
-            if tokio::signal::ctrl_c().await.is_ok() {
-                tracing::info!("Ctrl+C recibido, cerrando");
-                let _ = ctrl_c.send(true);
-            }
-        });
-        servir(listener, db, rutas, config, abrir, apagado).await
-    })?;
+    rt.block_on(servidor)?;
 
     tracing::info!("{NOMBRE_APP} cerrado");
     Ok(())
 }
 
-async fn servir(
-    listener: tokio::net::TcpListener,
-    db: Db,
-    rutas: Rutas,
-    config: Config,
-    abrir: bool,
-    apagado: Arc<watch::Sender<bool>>,
-) -> Result<()> {
-    let url = config.url();
-    tracing::info!("escuchando en {url}");
-    if abrir {
-        abrir_navegador(&url);
+/// Prepara la ventana; si este ordenador no puede mostrarla, avisa y devuelve `None` (modo
+/// navegador). Puede terminar el proceso (ver [`escritorio::preparar`]).
+fn preparar_ventana() -> Option<escritorio::Escritorio> {
+    match escritorio::preparar() {
+        Ok(v) => Some(v),
+        Err(e) => {
+            tracing::error!("{e:#}; se usa el modo navegador");
+            avisar_sin_ventana();
+            None
+        }
     }
-    let mut rx_apagado = apagado.subscribe();
-    let https = config.https;
-    let estado = Estado::nuevo(
-        db.clone(),
-        rutas.clone(),
-        config,
-        listener.local_addr()?.port(),
-    )
-    .con_apagado(apagado);
-    tokio::spawn(web::api::actualizacion::tarea_diaria(estado.clone()));
+}
+
+fn avisar_sin_ventana() {
+    // En Linux es un entorno de desarrollo (sin pantalla, por SSH…): basta con el log.
+    if cfg!(windows) {
+        plataforma::mensaje(
+            &format!(
+                "CountIA no ha podido abrir su ventana y se abrirá en el navegador.\n\n\
+                 Suele deberse a que falta «Microsoft Edge WebView2», un componente gratuito \
+                 de Windows. Puedes instalarlo desde esta dirección y volver a abrir CountIA:\n\n{}",
+                escritorio::DESCARGA_WEBVIEW2
+            ),
+            true,
+        );
+    }
+}
+
+/// Copia diaria mientras está abierto, comprobación de actualizaciones y Ctrl+C.
+fn tareas_en_segundo_plano(rt: &tokio::runtime::Runtime, estado: &Estado) {
+    rt.spawn(web::api::actualizacion::tarea_diaria(estado.clone()));
 
     // Si la aplicación sigue abierta al cambiar de día, también se hace la copia diaria.
-    tokio::spawn(async move {
-        let mut cada_hora = tokio::time::interval(std::time::Duration::from_secs(3600));
+    let (db, copias) = (estado.db.clone(), estado.rutas.copias.clone());
+    rt.spawn(async move {
+        let mut cada_hora = tokio::time::interval(Duration::from_secs(3600));
         cada_hora.tick().await;
         loop {
             cada_hora.tick().await;
-            let dir = rutas.copias.clone();
+            let dir = copias.clone();
             if let Err(e) = db.con(move |c| copias::copia_diaria(c, &dir)).await {
                 tracing::error!("copia de seguridad diaria: {e:#}");
             }
         }
     });
 
+    let apagado = estado.apagado.clone();
+    rt.spawn(async move {
+        if tokio::signal::ctrl_c().await.is_ok() {
+            tracing::info!("Ctrl+C recibido, cerrando");
+            let _ = apagado.send(true);
+        }
+    });
+}
+
+/// Servidor HTTP(S) del modo navegador, hasta que se pide el apagado.
+async fn servir(
+    listener: tokio::net::TcpListener,
+    estado: Estado,
+    config: Config,
+    abrir: bool,
+) -> Result<()> {
+    let url = config.url();
+    tracing::info!("escuchando en {url}");
+    if abrir {
+        abrir_navegador(&url);
+    }
+    let mut rx_apagado = estado.apagado.subscribe();
     let señal = async move {
         let _ = rx_apagado.wait_for(|v| *v).await;
     };
-    if https {
+    if config.https {
         web::tls::servir_https(listener, estado, señal).await
     } else {
         web::servir_http(listener, estado, señal).await

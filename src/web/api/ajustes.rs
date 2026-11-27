@@ -1,6 +1,6 @@
 //! Ajustes, copias de seguridad y perfiles de banco.
 
-use crate::config::Config;
+use crate::config::{Config, Modo};
 use crate::copias::{self, Copia};
 use crate::importar::perfil::{ConfigPerfil, FormatoPerfil};
 use crate::web::Estado;
@@ -33,7 +33,8 @@ fn ajustes(st: &Estado) -> Ajustes {
     let config = st.config.read().unwrap_or_else(|e| e.into_inner()).clone();
     let instalacion = crate::plataforma::estado();
     Ajustes {
-        reinicio_pendiente: config.puerto != st.arranque.puerto
+        reinicio_pendiente: config.modo != st.arranque.modo
+            || config.puerto != st.arranque.puerto
             || config.https != st.arranque.https,
         config,
         carpeta_datos: st.rutas.datos.display().to_string(),
@@ -49,6 +50,7 @@ pub async fn obtener(State(st): State<Estado>) -> Json<Ajustes> {
 
 #[derive(Deserialize)]
 pub struct CambioAjustes {
+    modo: Option<Modo>,
     puerto: Option<u16>,
     https: Option<bool>,
     abrir_navegador: Option<bool>,
@@ -61,6 +63,9 @@ pub async fn guardar(
     Json(c): Json<CambioAjustes>,
 ) -> ApiResult<Json<Ajustes>> {
     let mut nueva = st.config.read().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(m) = c.modo {
+        nueva.modo = m;
+    }
     if let Some(p) = c.puerto {
         if p < 1024 {
             return Err(ApiError::peticion(

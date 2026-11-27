@@ -107,6 +107,11 @@ async fn salud_y_estaticos(c: Cliente) {
     let (st, v) = c.get_json("/api/salud").await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(v["app"], "CountIA");
+    let modo = match c.camino {
+        Camino::Http => "navegador",
+        Camino::Ventana => "ventana",
+    };
+    assert_eq!(v["modo"], modo);
 
     let (st, cuerpo) = c.raw(Method::GET, "/", "127.0.0.1:8787", false).await;
     assert_eq!(st, StatusCode::OK);
@@ -205,6 +210,21 @@ async fn flujo_de_importacion(c: Cliente) {
         (Some(0), Some(13))
     );
     assert_eq!(prev["filas"][0]["duplicado"], true);
+
+    // Cancelar la vista previa la descarta (la ventana ya no pregunta al cerrar).
+    let fichero = countia::web::api::importar::sin_guardar(&c.estado);
+    assert_eq!(fichero.as_deref(), Some("generico_utf8.csv"));
+    let token = prev["token"].as_str().unwrap();
+    let (st, _) = c
+        .raw(
+            Method::DELETE,
+            &format!("/api/importar/pendiente/{token}"),
+            comun::HOST,
+            true,
+        )
+        .await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert_eq!(countia::web::api::importar::sin_guardar(&c.estado), None);
 
     let (_, h) = c.get_json("/api/importaciones").await;
     assert_eq!(h.as_array().unwrap().len(), 1);
@@ -411,7 +431,40 @@ async fn resumen_y_exportacion(c: Cliente) {
 async fn ajustes_copias_y_perfiles(c: Cliente) {
     let (_, a) = c.get_json("/api/ajustes").await;
     assert_eq!(a["puerto"], 8787);
+    assert_eq!(a["modo"], "ventana");
     assert_eq!(a["reinicio_pendiente"], false);
+
+    // Cambiar de modo se aplica al reiniciar.
+    let (st, a) = c
+        .json(
+            Method::PUT,
+            "/api/ajustes",
+            serde_json::json!({ "modo": "navegador" }),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{a}");
+    assert_eq!(
+        (a["modo"].as_str(), a["reinicio_pendiente"].as_bool()),
+        (Some("navegador"), Some(true))
+    );
+    let guardado = std::fs::read_to_string(&c.estado.rutas.config).unwrap();
+    assert!(guardado.contains("modo = \"navegador\""), "{guardado}");
+    let (_, a) = c
+        .json(
+            Method::PUT,
+            "/api/ajustes",
+            serde_json::json!({ "modo": "ventana" }),
+        )
+        .await;
+    assert_eq!(a["reinicio_pendiente"], false);
+    let (st, _) = c
+        .json(
+            Method::PUT,
+            "/api/ajustes",
+            serde_json::json!({ "modo": "otro" }),
+        )
+        .await;
+    assert!(st.is_client_error());
 
     let (st, a) = c
         .json(

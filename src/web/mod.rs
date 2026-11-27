@@ -6,7 +6,7 @@ pub mod estaticos;
 pub mod seguridad;
 pub mod tls;
 
-use crate::config::Config;
+use crate::config::{Config, Modo};
 use crate::db::Db;
 use crate::paths::Rutas;
 use anyhow::{Context, Result, bail};
@@ -31,7 +31,9 @@ pub struct Estado {
     pub config: Arc<RwLock<Config>>,
     /// Configuración con la que se arrancó (la que está en uso).
     pub arranque: Arc<Config>,
-    /// Puerto en el que realmente se escucha (para validar la cabecera `Host`).
+    /// Modo en uso: puede no coincidir con el de `arranque` (`--navegador`, o sin WebView2).
+    pub modo: Modo,
+    /// Puerto en el que realmente se escucha (para validar la cabecera `Host`; 0 en modo ventana).
     pub puerto: u16,
     /// Importaciones analizadas pendientes de confirmar, por token.
     pub pendientes: Arc<Mutex<HashMap<String, api::importar::Pendiente>>>,
@@ -42,8 +44,10 @@ pub struct Estado {
 }
 
 impl Estado {
+    /// Estado del modo navegador, que escucha en `puerto`.
     pub fn nuevo(db: Db, rutas: Rutas, config: Config, puerto: u16) -> Self {
         Self {
+            modo: Modo::Navegador,
             db,
             rutas: Arc::new(rutas),
             arranque: Arc::new(config.clone()),
@@ -52,6 +56,24 @@ impl Estado {
             pendientes: Arc::default(),
             actualizacion: Arc::default(),
             apagado: Arc::new(watch::channel(false).0),
+        }
+    }
+
+    /// Estado del modo ventana (sin puerto).
+    pub fn ventana(db: Db, rutas: Rutas, config: Config) -> Self {
+        Self {
+            modo: Modo::Ventana,
+            ..Self::nuevo(db, rutas, config, 0)
+        }
+    }
+
+    /// El mismo estado (y las mismas tareas que lo comparten) pasado al modo navegador, para
+    /// cuando la ventana no se puede abrir.
+    pub fn en_navegador(self, puerto: u16) -> Self {
+        Self {
+            modo: Modo::Navegador,
+            puerto,
+            ..self
         }
     }
 

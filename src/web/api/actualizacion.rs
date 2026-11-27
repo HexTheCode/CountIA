@@ -185,7 +185,7 @@ async fn instalar_version(st: &Estado, m: Manifiesto) -> anyhow::Result<()> {
         actualizar::relanzar(&exe).map_err(|e| {
             e.context(
                 "La versión nueva está instalada, pero no se pudo reiniciar CountIA. \
-                 Ciérralo (icono junto al reloj → Salir) y vuelve a abrirlo",
+                 Ciérralo y vuelve a abrirlo",
             )
         })
     })

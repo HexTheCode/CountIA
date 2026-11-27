@@ -57,7 +57,13 @@
     function pintarVistaPrevia(vp) {
       const btnConfirmar = h('button', { type: 'button', class: 'principal grande' },
         vp.nuevos > 0 ? `✔ Guardar ${vp.nuevos} movimientos nuevos` : '✔ Registrar la importación');
-      const btnCancelar = h('button', { type: 'button', class: 'grande', onclick: () => vaciar(zonaResultado) }, 'Cancelar');
+      const btnCancelar = h('button', {
+        type: 'button', class: 'grande', onclick: () => {
+          vaciar(zonaResultado);
+          // Para que al cerrar la ventana no se pregunte por una importación ya cancelada.
+          api('DELETE', `/api/importar/pendiente/${encodeURIComponent(vp.token)}`).catch(() => {});
+        },
+      }, 'Cancelar');
 
       btnConfirmar.addEventListener('click', async () => {
         btnConfirmar.disabled = true;

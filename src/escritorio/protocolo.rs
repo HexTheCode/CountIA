@@ -34,19 +34,31 @@ pub async fn atender(router: Router, peticion: Request<Vec<u8>>) -> Response<Vec
         .oneshot(Request::from_parts(partes, Body::from(cuerpo)))
         .await;
     let (partes, cuerpo) = respuesta.into_parts();
+    tracing::debug!("ventana: {metodo} {ruta} → {}", partes.status.as_u16());
     match cuerpo.collect().await {
         Ok(c) => Response::from_parts(partes, c.to_bytes().to_vec()),
         Err(e) => {
             tracing::error!("{metodo} {ruta}: no se pudo leer la respuesta: {e}");
-            error_interno()
+            error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Error interno de CountIA. Vuelve a intentarlo.",
+            )
         }
     }
 }
 
-fn error_interno() -> Response<Vec<u8>> {
-    let cuerpo = serde_json::json!({ "error": "Error interno de CountIA. Vuelve a intentarlo." });
+/// Respuesta para las peticiones que llegan antes de que CountIA esté listo.
+pub fn no_disponible() -> Response<Vec<u8>> {
+    error(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "CountIA todavía se está abriendo. Vuelve a intentarlo en unos segundos.",
+    )
+}
+
+fn error(estado: StatusCode, mensaje: &str) -> Response<Vec<u8>> {
+    let cuerpo = serde_json::json!({ "error": mensaje });
     let mut r = Response::new(cuerpo.to_string().into_bytes());
-    *r.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
+    *r.status_mut() = estado;
     r.headers_mut().insert(
         header::CONTENT_TYPE,
         header::HeaderValue::from_static("application/json"),

@@ -8,6 +8,7 @@ use crate::web::Estado;
 use crate::web::error::{ApiError, ApiResult};
 use axum::Json;
 use axum::extract::{Multipart, Path, State};
+use axum::http::StatusCode;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -154,6 +155,25 @@ fn construir_vista(conn: &Connection, nombre: &str, a: &Analisis) -> anyhow::Res
             .collect(),
         filas,
     })
+}
+
+/// Descarta una vista previa que el usuario ha cancelado (si ya no está, no pasa nada).
+pub async fn descartar(State(st): State<Estado>, Path(token): Path<String>) -> StatusCode {
+    st.pendientes
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&token);
+    StatusCode::NO_CONTENT
+}
+
+/// Nombre del fichero de una vista previa que aún no se ha guardado ni cancelado, si la hay.
+/// Lo usa la ventana para preguntar antes de cerrar.
+pub fn sin_guardar(st: &Estado) -> Option<String> {
+    let mut pend = st.pendientes.lock().unwrap_or_else(|e| e.into_inner());
+    pend.retain(|_, p| p.creado.elapsed() < CADUCIDAD);
+    pend.values()
+        .max_by_key(|p| p.creado)
+        .map(|p| p.fichero.clone())
 }
 
 fn purgar(pend: &mut HashMap<String, Pendiente>) {

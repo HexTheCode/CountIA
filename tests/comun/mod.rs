@@ -42,10 +42,15 @@ impl Cliente {
         let rutas = Rutas::en(dir.path());
         rutas.crear_carpetas().unwrap();
         let db = Db::abrir(&rutas.bd).unwrap();
-        let estado = Estado::nuevo(db, rutas, Config::default(), 8787);
-        let router = match camino {
-            Camino::Http => router(estado.clone()),
-            Camino::Ventana => router_interno(estado.clone()),
+        let (estado, router) = match camino {
+            Camino::Http => {
+                let e = Estado::nuevo(db, rutas, Config::default(), 8787);
+                (e.clone(), router(e))
+            }
+            Camino::Ventana => {
+                let e = Estado::ventana(db, rutas, Config::default());
+                (e.clone(), router_interno(e))
+            }
         };
         Self {
             router,

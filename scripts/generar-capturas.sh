@@ -48,6 +48,7 @@ cargo build --quiet
 echo "Arrancando CountIA con datos ficticios en $URL…"
 mkdir -p "$TMP/datos" "$TMP/firefox" "$TMP/capturas"
 cat >"$TMP/datos/config.toml" <<EOF
+modo = "navegador"
 puerto = $PUERTO
 https = false
 abrir_navegador = false

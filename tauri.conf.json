@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "CountIA",
+  "identifier": "com.hexthecode.countia",
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": false,
+    "publisher": "CountIA",
+    "icon": ["assets/countia.ico", "assets/countia.png"]
+  }
+}

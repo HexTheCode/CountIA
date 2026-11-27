@@ -6,14 +6,27 @@ use std::path::Path;
 
 pub const PUERTO_POR_DEFECTO: u16 = 8787;
 
+/// Dónde se muestra CountIA.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Modo {
+    /// Su propia ventana (Tauri), sin abrir ningún puerto.
+    #[default]
+    Ventana,
+    /// Una pestaña del navegador, con el servidor en `127.0.0.1` y el icono de la bandeja.
+    Navegador,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    /// Abrir CountIA en su propia ventana o en el navegador.
+    pub modo: Modo,
     /// Puerto en 127.0.0.1 donde escucha la web.
     pub puerto: u16,
     /// Servir por HTTPS con un certificado autofirmado (el navegador mostrará un aviso).
     pub https: bool,
-    /// Abrir el navegador automáticamente al arrancar.
+    /// Abrir el navegador automáticamente al arrancar (solo en modo navegador).
     pub abrir_navegador: bool,
     /// Comprobar una vez al día si hay una versión nueva (solo se descarga un fichero pequeño).
     pub buscar_actualizaciones: bool,
@@ -22,6 +35,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            modo: Modo::Ventana,
             puerto: PUERTO_POR_DEFECTO,
             https: false,
             abrir_navegador: true,
@@ -34,10 +48,13 @@ const CABECERA: &str = "\
 # Configuración de CountIA.
 # Los cambios se aplican al reiniciar la aplicación.
 #
+# modo            -> \"ventana\" (su propia ventana) o \"navegador\" (una pestaña del navegador)
+# Solo en modo navegador:
 # puerto          -> puerto local (solo accesible desde este ordenador)
 # https           -> true para usar HTTPS con certificado autofirmado
 #                    (el navegador mostrará una advertencia de seguridad)
 # abrir_navegador -> abrir la web automáticamente al arrancar
+#
 # buscar_actualizaciones -> comprobar cada día si hay una versión nueva de CountIA
 
 ";
@@ -105,6 +122,11 @@ mod tests {
         let c = Config::cargar(&ruta);
         assert_eq!(c.puerto, 9000);
         assert!(c.abrir_navegador);
+        // Los config.toml de la 0.2.x no tienen `modo`: se abre la ventana.
+        assert_eq!(c.modo, Modo::Ventana);
+
+        std::fs::write(&ruta, "modo = \"navegador\"\n").unwrap();
+        assert_eq!(Config::cargar(&ruta).modo, Modo::Navegador);
 
         std::fs::write(&ruta, "puerto = \"no\"").unwrap();
         assert_eq!(Config::cargar(&ruta), Config::default());

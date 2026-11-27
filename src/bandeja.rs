@@ -1,4 +1,4 @@
-//! Icono en la bandeja del sistema de Windows (junto al reloj).
+//! Icono en la bandeja del sistema de Windows (junto al reloj), solo en modo navegador.
 //!
 //! Windows exige que el icono viva en un hilo con bucle de mensajes, así que el hilo principal
 //! queda para la bandeja y el servidor web corre en otro hilo con el runtime de tokio.
@@ -20,6 +20,8 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEv
 const ABRIR: &str = "abrir";
 const CARPETA: &str = "carpeta";
 const SALIR: &str = "salir";
+/// Recurso del icono del programa en el `.exe` (el que pone `tauri-build`, ver `build.rs`).
+const ICONO_RECURSO: u16 = 32512;
 
 /// Ejecuta `servidor` en otro hilo y muestra el icono hasta que el usuario pulsa «Salir» o el
 /// servidor termina. Devuelve el resultado del servidor.
@@ -89,8 +91,8 @@ fn crear_icono(url: &str) -> Result<tray_icon::TrayIcon> {
         &PredefinedMenuItem::separator(),
         &MenuItem::with_id(SALIR, "Salir", true, None),
     ])?;
-    // Icono con id 1 de los recursos del `.exe` (ver `build.rs`).
-    let icono = Icon::from_resource(1, None).context("cargando el icono del programa")?;
+    let icono =
+        Icon::from_resource(ICONO_RECURSO, None).context("cargando el icono del programa")?;
     TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)

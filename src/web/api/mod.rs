@@ -8,7 +8,8 @@ pub mod movimientos;
 pub mod resumen;
 
 use super::Estado;
-use axum::routing::{get, patch, post, put};
+use axum::extract::State;
+use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
@@ -20,6 +21,7 @@ pub fn rutas() -> Router<Estado> {
         .route("/actualizacion/instalar", post(actualizacion::instalar))
         .route("/importar/previsualizar", post(importar::previsualizar))
         .route("/importar/confirmar", post(importar::confirmar))
+        .route("/importar/pendiente/{token}", delete(importar::descartar))
         .route("/importaciones", get(importar::historial))
         .route("/importaciones/{id}/errores", get(importar::errores))
         .route("/movimientos", get(movimientos::listar))
@@ -57,6 +59,6 @@ pub fn rutas() -> Router<Estado> {
         )
 }
 
-async fn salud() -> Json<Value> {
-    Json(json!({ "app": crate::NOMBRE_APP, "version": crate::VERSION }))
+async fn salud(State(st): State<Estado>) -> Json<Value> {
+    Json(json!({ "app": crate::NOMBRE_APP, "version": crate::VERSION, "modo": st.modo }))
 }

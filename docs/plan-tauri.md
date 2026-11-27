@@ -166,8 +166,7 @@ Un proyecto mínimo en el scratchpad para despejar los riesgos antes de comprome
 `ventana::…`, con la dirección `countia://localhost/…` y sin `Host`), más las cabeceras de
 seguridad, el límite de 25 MB y que la ventana no exige `Host` ni `X-CountIA`. `tests/js/` comprueba
 con `node --test` que `api()` nunca envía un `FormData` ni un `Blob`. En el prototipo, la CSP de
-CountIA (`'self'`) funciona en el protocolo propio de WebKitGTK; en WebView2 se comprobará en la
-fase 2.
+CountIA (`'self'`) funciona en el protocolo propio de WebKitGTK y de WebView2 (Windows 10 real).
 
 ### Fase 2 — Ventana y ciclo de vida
 
@@ -196,6 +195,32 @@ fase 2.
 **Hecho cuando**: en Linux `cargo run` abre la ventana con todas las pantallas funcionando, cerrarla
 cierra CountIA de forma ordenada, abrir otra vez trae la ventana al frente y `--navegador` funciona
 como 0.2.1.
+
+**Hecho (2026-11-27).** En Linux: la ventana carga todas las pantallas por el protocolo propio,
+abrir CountIA otra vez trae la ventana al frente (la segunda instancia termina en 0,1 s), Ctrl+C
+la cierra de forma ordenada, `--navegador` funciona como 0.2.1 y, sin pantalla gráfica, pasa solo
+al modo navegador. Para Windows (`cargo xwin`, `msvc`): compila sin avisos, clippy limpio, los
+tests pasan en wine y, en wine (sin WebView2), el `.exe` avisa y sigue en modo navegador. El `.exe`
+de release ocupa 19 MB (11 MB la 0.2.1) y solo usa DLLs de Windows 10. Cambios respecto a lo
+previsto:
+
+- `tauri-plugin-dialog` ya se usa: al cerrar con una actualización instalándose (aviso, no se
+  cierra) o con una vista previa de importación sin guardar (pregunta «Cerrar sin importar» /
+  «Volver a CountIA»). Para que esto último no pregunte en balde, «Cancelar» en la vista previa
+  la descarta en el servidor (`DELETE /api/importar/pendiente/{token}`).
+- `tauri-plugin-opener` y `tauri-plugin-window-state` se añaden cuando se usen (fases 3 y 4).
+- `tray-icon` baja a la 0.25, la misma que usa Tauri: dos versiones enlazan dos `gtk-sys` y Cargo
+  no lo permite (aunque la bandeja solo exista en Windows).
+- El icono del `.exe` pasa al recurso 32512 (el que pone `tauri-build`); la bandeja lo carga de ahí.
+- `/api/salud` devuelve ya `"modo"` y `PUT /api/ajustes` acepta `modo` (la casilla, en la fase 3).
+- `build-windows.sh` pasa a `cargo xwin` en esta fase (con `gnu` ya no se puede compilar) y falla
+  si el `.exe` depende del runtime de C o de `WebView2Loader.dll`. `generar-capturas.sh` usa
+  `modo = "navegador"`.
+- La ventana se maximiza si no cabe en la pantalla (portátiles de 1366×768).
+
+Pendiente de probar en Windows 10 real (con `dist/prueba-fase2/`): la ventana, cerrarla con la X
+(también con una vista previa a medias), volver a abrir CountIA con la ventana abierta y minimizada,
+`--navegador` con su bandeja, y el arranque automático con `--install`.
 
 ### Fase 3 — Adaptar el frontend a la ventana
 
@@ -318,21 +343,24 @@ prueba sola y escribe `resultado-spike.txt` junto al ejecutable.
 | Compila para `x86_64-pc-windows-msvc` con `cargo-xwin` 0.24 | **Sí: un único `.exe` de 8,4 MB**, solo con DLLs de Windows 10 (ni `WebView2Loader.dll` ni `VCRUNTIME140.dll`). |
 | CountIA 0.2.1 actual con `msvc` | Compila (12 MB) y **los 70 tests pasan en wine**. Sin `tauri-build` depende de `VCRUNTIME140.dll`: se resuelve en la fase 2. |
 | Sin runtime de WebView2 (wine) | Crear la ventana devuelve `Err("Could not find the webview runtime, make sure it is installed")`: **se puede capturar** y pasar al modo navegador. |
-| Ventana con WebView2 en **Windows 10 real** | **Pendiente**: `dist/prueba-tauri/CountIA-prueba-tauri.exe` (ver abajo). |
+| Ventana con WebView2 en **Windows 10 real** | **Sí** (2026-11-27, WebView2 158): los 21 casos bien, incluidas la CSP de CountIA y las subidas como `Blob` y `FormData` (ver abajo). |
 
 Requisitos nuevos en Linux: `rustup target add x86_64-pc-windows-msvc`, `cargo install --locked
 cargo-xwin`, `clang`, `lld` y `llvm` (ya instalados), y `XWIN_ACCEPT_LICENSE=1` (el usuario aceptó la
 licencia de Microsoft del CRT y el SDK el 2026-11-27; se descargan en `~/.cache/cargo-xwin`).
 
-### Prueba pendiente en Windows 10
+### Prueba en Windows 10 real (2026-11-27)
 
-1. Copiar `dist/prueba-tauri/CountIA-prueba-tauri.exe` a un Windows 10 (por ejemplo, al escritorio) y
-   abrirlo con doble clic. Windows SmartScreen puede avisar: «Más información» → «Ejecutar de todas
-   formas».
-2. Se abre una ventana que prueba sola las peticiones; al final dice «Terminado: todo correcto» o
-   cuántos fallos hay. Los casos `blob` y `formdata` pueden fallar o colgarse: es lo que se quiere
-   averiguar (en Linux cuelgan WebKitGTK); lo importante son los demás.
-3. Traer el fichero `resultado-spike.txt` que aparece junto al `.exe`.
+`dist/prueba-tauri/CountIA-prueba-tauri.exe` en un Windows 10 real con WebView2 158
+(`Edg/158.0.0.0`): **0 fallos en los 21 casos.**
 
-**Decisión**: seguir adelante. La fase 2 queda condicionada a que la prueba en Windows 10 real dé
-bien GET/POST y la subida como bytes; la fase 1 no depende de ello.
+| Caso | Resultado |
+|---|---|
+| Origen de la página | `http://countia.localhost/?caso=todos`, como se esperaba. |
+| GET JSON, POST JSON con tildes, error 400 `{"error"}`, `Content-Disposition` del CSV | Bien. |
+| Subida como `ArrayBuffer`, multipart manual y `FormData` serializado (`new Response(fd)`) | Bien con 10 KB, 5 MB y 24 MB (24 MB en ~0,6 s). |
+| Subida como `Blob` y `FormData` directos | **También bien** (en WebKitGTK hacen segfault). La serialización de `api()` sigue haciendo falta para Linux y no cuesta nada en Windows. |
+| CSP de CountIA (`'self'`) | La página, su script y los `fetch` al mismo origen funcionan con la CSP puesta. |
+| `__TAURI_INTERNALS__` | Existe, como en Linux; sin capacidades no puede llamar a nada. |
+
+**Decisión**: la condición de la fase 2 se cumple; se puede empezar.

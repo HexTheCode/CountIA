@@ -1,5 +1,7 @@
-# Compilación cruzada para Windows desde Linux (mingw-w64).
-# Los tests para Windows se ejecutan con wine: cargo test --target x86_64-pc-windows-gnu
-[target.x86_64-pc-windows-gnu]
-linker = "x86_64-w64-mingw32-gcc"
+# Compilación cruzada para Windows desde Linux con cargo-xwin (destino msvc), que descarga el CRT y
+# el SDK de Windows en ~/.cache/cargo-xwin (hay que aceptar su licencia: XWIN_ACCEPT_LICENSE=1).
+#   cargo xwin build --target x86_64-pc-windows-msvc
+# Los tests para Windows se ejecutan con wine:
+#   cargo xwin test --target x86_64-pc-windows-msvc
+[target.x86_64-pc-windows-msvc]
 runner = "wine"
