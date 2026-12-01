@@ -172,7 +172,7 @@ button.principal, .boton.principal {
 button.principal:hover, .boton.principal:hover { background: var(--primario-oscuro); }
 button.peligro { color: var(--gasto); }
 button.peligro:hover { background: var(--error-fondo); }
-button.pequeno { padding: .25rem .6rem; min-height: 2rem; font-size: .9rem; }
+button.pequeno, .boton.pequeno { padding: .25rem .6rem; min-height: 2rem; font-size: .9rem; }
 button.grande { font-size: 1.15rem; padding: .75rem 1.5rem; }
 
 .fila-form {

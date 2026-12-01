@@ -11,6 +11,8 @@ pub mod categorias;
 pub mod config;
 pub mod copias;
 pub mod db;
+pub mod facturas;
+pub mod generar_plantillas;
 pub mod importar;
 pub mod logging;
 pub mod movimientos;

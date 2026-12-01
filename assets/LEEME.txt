@@ -39,6 +39,44 @@ Cerrar el navegador NO cierra CountIA: sigue abierto para cuando lo
 necesites. Para cerrarlo del todo: clic derecho en el icono y "Salir".
 
 
+FACTURAS
+--------
+
+En "Facturas" puedes hacer y guardar las facturas que emites:
+
+1. La primera vez, despliega "Mis datos para las facturas" y rellena tu
+   nombre, NIF, dirección y cuenta bancaria. Pulsa "Guardar mis datos".
+2. Pulsa "+ Nueva factura", escribe el cliente y las líneas (concepto,
+   cantidad, precio sin IVA y tipo de IVA). Los totales se calculan solos.
+3. Pulsa "Guardar factura". El número (por ejemplo F2026-0001) se pone solo,
+   siguiendo el orden de cada año.
+4. Pulsa "Ver e imprimir". Se abre la factura y el aviso para imprimir; para
+   tener un PDF, elige la impresora "Guardar como PDF" (o "Microsoft Print to
+   PDF").
+
+Si una factura ya entregada estaba mal, no la borres: haz una nueva con los
+importes en negativo (factura rectificativa).
+
+
+PLANTILLAS DE FACTURA
+---------------------
+
+El aspecto de la factura sale de una plantilla. CountIA trae una ("Básica"),
+y en "Plantillas de factura" puedes hacer las tuyas a partir de la factura que
+ya usabas en Excel o en LibreOffice Writer (.xlsx, .xls, .ods u .odt):
+
+1. Abre tu factura en Excel o LibreOffice y, donde vaya cada dato, escribe un
+   marcador entre dobles llaves, por ejemplo {{cliente_nombre}}, {{fecha}} o
+   {{total}}. En la fila de la tabla de conceptos escribe {{linea.concepto}},
+   {{linea.cantidad}} y {{linea.importe}}: esa fila se repetirá por cada línea.
+   La lista completa está en "Marcadores disponibles".
+2. Guarda el documento y arrástralo a la zona de "Plantillas de factura".
+3. Revisa la vista previa (sale con datos de ejemplo) y pulsa "Guardar
+   plantilla". Luego elígela al hacer la factura.
+
+Las imágenes (logotipo) se copian desde los documentos .odt, no desde Excel.
+
+
 TUS DATOS Y LAS COPIAS DE SEGURIDAD
 -----------------------------------
 

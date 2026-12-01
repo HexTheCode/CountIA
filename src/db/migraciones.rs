@@ -6,7 +6,7 @@
 use anyhow::{Context, Result, bail};
 use rusqlite::Connection;
 
-const MIGRACIONES: &[&str] = &[V1, V2];
+const MIGRACIONES: &[&str] = &[V1, V2, V3];
 
 const V1: &str = r#"
 CREATE TABLE categorias (
@@ -135,6 +135,150 @@ INSERT INTO reglas (tipo, patron, signo, categoria_id, prioridad)
     SELECT 'contiene', n.patron, n.signo, n.categoria_id, n.prioridad FROM nuevas n
     WHERE EXISTS (SELECT 1 FROM categorias c WHERE c.id = n.categoria_id)
       AND NOT EXISTS (SELECT 1 FROM reglas r WHERE r.patron = n.patron AND r.signo = n.signo);
+"#;
+
+/// v3: facturas. Datos del emisor (una sola fila, en JSON), plantillas HTML, facturas y sus
+/// líneas. El número visible de una factura es `serie + año + "-" + correlativo`, único por serie
+/// y año. Se carga una plantilla básica (sin comillas simples, para no tener que escaparlas).
+const V3: &str = r#"
+CREATE TABLE facturacion_emisor (
+    id    INTEGER PRIMARY KEY CHECK (id = 1),
+    datos TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE plantillas_factura (
+    id             INTEGER PRIMARY KEY,
+    nombre         TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    html           TEXT NOT NULL,
+    creada_en      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    actualizada_en TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE facturas (
+    id                INTEGER PRIMARY KEY,
+    serie             TEXT NOT NULL,
+    anio              INTEGER NOT NULL,
+    correlativo       INTEGER NOT NULL,
+    fecha             TEXT NOT NULL,
+    vencimiento       TEXT,
+    plantilla_id      INTEGER REFERENCES plantillas_factura(id) ON DELETE SET NULL,
+    emisor            TEXT NOT NULL DEFAULT '{}',
+    cliente_nombre    TEXT NOT NULL,
+    cliente_nif       TEXT NOT NULL DEFAULT '',
+    cliente_direccion TEXT NOT NULL DEFAULT '',
+    cliente_email     TEXT NOT NULL DEFAULT '',
+    irpf_pct          INTEGER NOT NULL DEFAULT 0,
+    notas             TEXT NOT NULL DEFAULT '',
+    base_cent         INTEGER NOT NULL,
+    iva_cent          INTEGER NOT NULL,
+    irpf_cent         INTEGER NOT NULL,
+    total_cent        INTEGER NOT NULL,
+    creada_en         TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE (serie, anio, correlativo)
+);
+CREATE INDEX ix_facturas_fecha ON facturas(fecha);
+
+CREATE TABLE factura_lineas (
+    factura_id  INTEGER NOT NULL REFERENCES facturas(id) ON DELETE CASCADE,
+    orden       INTEGER NOT NULL,
+    concepto    TEXT NOT NULL,
+    cantidad    INTEGER NOT NULL,
+    precio_cent INTEGER NOT NULL,
+    iva_pct     INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (factura_id, orden)
+);
+
+INSERT INTO facturacion_emisor (id, datos) VALUES (1, '{"serie":"F"}');
+
+INSERT INTO plantillas_factura (nombre, html) VALUES ('Básica', '<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Factura {{numero}}</title>
+<style>
+  @page { size: A4; margin: 18mm; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: #222; margin: 0; }
+  .hoja { max-width: 180mm; margin: 0 auto; padding: 8mm 0; }
+  .cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 2em; }
+  h1 { font-size: 22pt; margin: 0 0 4pt; color: #1f3a5f; }
+  .datos-factura td { padding: 1pt 6pt 1pt 0; }
+  .partes { display: flex; gap: 2em; margin: 16pt 0; }
+  .parte { flex: 1; border: 1px solid #ccd; border-radius: 4pt; padding: 8pt 10pt; }
+  .parte h2 { font-size: 9pt; text-transform: uppercase; color: #667; margin: 0 0 4pt; }
+  table.lineas { width: 100%; border-collapse: collapse; margin-top: 8pt; }
+  table.lineas th { background: #1f3a5f; color: #fff; text-align: left; padding: 5pt; font-size: 10pt; }
+  table.lineas td { border-bottom: 1px solid #dde; padding: 5pt; vertical-align: top; }
+  .num { text-align: right; white-space: nowrap; }
+  .totales { margin: 12pt 0 0 auto; border-collapse: collapse; min-width: 60mm; }
+  .totales td { padding: 3pt 6pt; }
+  .totales tr.total td { border-top: 2px solid #1f3a5f; font-size: 13pt; font-weight: bold; }
+  .notas { margin-top: 18pt; font-size: 10pt; color: #444; }
+  .pie { margin-top: 24pt; font-size: 9pt; color: #667; border-top: 1px solid #dde; padding-top: 6pt; }
+</style>
+</head>
+<body>
+<div class="hoja">
+  <div class="cabecera">
+    <div>
+      <h1>FACTURA</h1>
+      <table class="datos-factura">
+        <tr><td>Número:</td><td><strong>{{numero}}</strong></td></tr>
+        <tr><td>Fecha:</td><td>{{fecha}}</td></tr>
+        {{#vencimiento}}<tr><td>Vencimiento:</td><td>{{vencimiento}}</td></tr>{{/vencimiento}}
+      </table>
+    </div>
+    <div class="num">
+      <strong>{{emisor_nombre}}</strong><br>
+      {{#emisor_nif}}NIF: {{emisor_nif}}<br>{{/emisor_nif}}
+      {{emisor_direccion}}
+    </div>
+  </div>
+
+  <div class="partes">
+    <div class="parte">
+      <h2>Cliente</h2>
+      <strong>{{cliente_nombre}}</strong><br>
+      {{#cliente_nif}}NIF: {{cliente_nif}}<br>{{/cliente_nif}}
+      {{cliente_direccion}}
+    </div>
+  </div>
+
+  <table class="lineas">
+    <thead>
+      <tr><th>Concepto</th><th class="num">Cantidad</th><th class="num">Precio</th><th class="num">IVA</th><th class="num">Importe</th></tr>
+    </thead>
+    <tbody>
+      {{#lineas}}
+      <tr>
+        <td>{{linea.concepto}}</td>
+        <td class="num">{{linea.cantidad}}</td>
+        <td class="num">{{linea.precio}}</td>
+        <td class="num">{{linea.iva_pct}} %</td>
+        <td class="num">{{linea.importe}}</td>
+      </tr>
+      {{/lineas}}
+    </tbody>
+  </table>
+
+  <table class="totales">
+    <tr><td>Base imponible</td><td class="num">{{base}}</td></tr>
+    {{#desglose_iva}}
+    <tr><td>IVA {{iva.tipo}} % sobre {{iva.base}}</td><td class="num">{{iva.cuota}}</td></tr>
+    {{/desglose_iva}}
+    {{#hay_irpf}}<tr><td>Retención IRPF {{irpf_pct}} %</td><td class="num">-{{irpf}}</td></tr>{{/hay_irpf}}
+    <tr class="total"><td>TOTAL</td><td class="num">{{total}}</td></tr>
+  </table>
+
+  {{#notas}}<div class="notas">{{notas}}</div>{{/notas}}
+
+  <div class="pie">
+    {{#emisor_iban}}Forma de pago: transferencia a la cuenta {{emisor_iban}}.<br>{{/emisor_iban}}
+    {{emisor_email}} {{emisor_telefono}}
+  </div>
+</div>
+</body>
+</html>
+');
 "#;
 
 /// Aplica las migraciones pendientes, cada una en su propia transacción.

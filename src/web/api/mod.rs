@@ -3,6 +3,7 @@
 pub mod actualizacion;
 pub mod ajustes;
 pub mod catalogo;
+pub mod facturas;
 pub mod importar;
 pub mod movimientos;
 pub mod resumen;
@@ -54,6 +55,36 @@ pub fn rutas() -> Router<Estado> {
         .route(
             "/perfiles/{id}",
             put(ajustes::actualizar_perfil).delete(ajustes::borrar_perfil),
+        )
+        .route(
+            "/emisor",
+            get(facturas::obtener_emisor).put(facturas::guardar_emisor),
+        )
+        .route("/facturas", get(facturas::listar).post(facturas::crear))
+        .route(
+            "/facturas/siguiente-numero",
+            get(facturas::siguiente_numero),
+        )
+        .route("/facturas/calcular", post(facturas::calcular))
+        .route(
+            "/facturas/{id}",
+            get(facturas::obtener)
+                .put(facturas::actualizar)
+                .delete(facturas::borrar),
+        )
+        .route("/facturas/{id}/html", get(facturas::html))
+        .route(
+            "/plantillas",
+            get(facturas::listar_plantillas).post(facturas::crear_plantilla),
+        )
+        .route("/plantillas/marcadores", get(facturas::marcadores))
+        .route("/plantillas/vista-previa", post(facturas::vista_previa))
+        .route("/plantillas/convertir", post(facturas::convertir))
+        .route(
+            "/plantillas/{id}",
+            get(facturas::obtener_plantilla)
+                .put(facturas::actualizar_plantilla)
+                .delete(facturas::borrar_plantilla),
         )
 }
 

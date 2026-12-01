@@ -3,6 +3,16 @@
 Cada apartado es lo que CountIA muestra como «novedades» al avisar de una versión nueva, así que
 está escrito para quien usa el programa.
 
+## Sin publicar
+
+- Nueva sección «Facturas»: crea facturas con tus datos, los del cliente y sus líneas; los
+  totales (IVA por tipo y retención de IRPF) se calculan solos y el número se pone en orden.
+  Se pueden ver, imprimir y guardar como PDF desde el navegador.
+- Nueva sección «Plantillas de factura»: el aspecto de las facturas se puede cambiar con
+  plantillas. Puedes crear una a partir de tu factura de Excel (.xlsx, .xls, .ods) o de
+  LibreOffice Writer (.odt) escribiendo en ella los datos que cambian, como {{cliente_nombre}}
+  o {{total}}.
+
 ## 0.2.1
 
 - En «Movimientos», los botones para cambiar de página aparecen también encima de la lista, y no
